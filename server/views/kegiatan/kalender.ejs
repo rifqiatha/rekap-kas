@@ -1,0 +1,99 @@
+<%- include('../partials/head') %>
+
+<%
+  const toneBadge = {
+    emerald: 'bg-emerald-100 text-emerald-800',
+    amber: 'bg-amber-100 text-amber-800',
+    rose: 'bg-rose-100 text-rose-700',
+    indigo: 'bg-indigo-50 text-indigo-700',
+    slate: 'bg-slate-100 text-slate-600',
+  };
+  const toneBar = {
+    emerald: 'bg-emerald-500', amber: 'bg-amber-500', rose: 'bg-rose-500',
+    indigo: 'bg-indigo-500', slate: 'bg-slate-300',
+  };
+  const typeLabel = { tugas: 'Tugas', agenda: 'Agenda', iuran: 'Iuran' };
+%>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="page-title">Kalender Kegiatan</h1>
+    <p class="text-sm text-slate-500"><%= monthName %> <%= year %> · <%= totals.tugas %> tenggat tugas, <%= totals.agenda %> agenda, <%= totals.iuran %> jatuh tempo iuran</p>
+  </div>
+  <!-- Navigasi bulan: ketiga kendali dalam satu baris. Lebarnya dibatasi
+     supaya tidak melebar jadi penuh mengikuti layar. -->
+  <div class="flex items-center gap-2 flex-wrap shrink-0">
+    <a href="/kegiatan/kalender?bulan=<%= prevPeriod %>" class="btn">← Bulan lalu</a>
+    <label class="sr-only" for="pilih-bulan">Pilih bulan</label>
+    <select id="pilih-bulan" onchange="window.location.href='/kegiatan/kalender?bulan=' + this.value"
+            class="w-48 shrink-0 text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+      <% monthOptions.forEach(function (o) { %>
+        <option value="<%= o.value %>" <%= o.value === `${year}-${String(month).padStart(2, '0')}` ? 'selected' : '' %>><%= o.label %></option>
+      <% }) %>
+    </select>
+    <a href="/kegiatan/kalender?bulan=<%= nextPeriod %>" class="btn">Bulan depan →</a>
+  </div>
+</div>
+
+<!-- Legenda: warna titik mengikuti warna kartunya, bukan satu warnaAbu-abu
+     untuk semua jenis (sebelumnya tiga jenis task semua bertitik sama). -->
+<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 mb-3">
+  <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Tugas</span>
+  <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Agenda</span>
+  <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-300"></span>Jatuh tempo iuran</span>
+  <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Terlambat / kritis</span>
+  <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Sudah beres</span>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+  <div class="grid grid-cols-7 min-w-[42rem]">
+    <% daysShort.slice(1).forEach(function (d) { %>
+      <div class="px-2 py-2 text-xs font-medium text-slate-500 border-b border-slate-200 bg-slate-50"><%= d %></div>
+    <% }) %>
+
+    <% weeks.forEach(function (week) { week.forEach(function (cell) { %>
+      <div class="min-h-[7rem] border-b border-r border-slate-100 p-1.5 <%= cell ? '' : 'bg-slate-50' %>">
+        <% if (cell) { %>
+          <div class="flex items-center justify-between mb-1">
+            <a href="/kegiatan/kalender?bulan=<%= cell.date.slice(0, 7) %>" class="text-xs px-1 rounded <%= cell.isToday ? 'bg-indigo-600 text-white font-semibold' : 'text-slate-600' %>"><%= cell.day %></a>
+          </div>
+          <ul class="space-y-1">
+            <% cell.items.slice(0, 3).forEach(function (item) { %>
+              <li>
+                <a href="<%= item.href %>" class="block text-[11px] leading-tight px-1.5 py-1 rounded <%= toneBadge[item.tone] %> truncate" title="<%= item.title %>">
+                  <%= item.time ? item.time.slice(0, 5) + ' ' : '' %><%= item.title %>
+                </a>
+              </li>
+            <% }) %>
+            <% if (cell.items.length > 3) { %>
+              <li class="text-[11px] text-slate-400 pl-1">+<%= cell.items.length - 3 %> lagi</li>
+            <% } %>
+          </ul>
+        <% } %>
+      </div>
+    <% }) }) %>
+  </div>
+</div>
+
+<!-- Daftar agenda bulan ini -->
+<section class="mt-6">
+  <h2 class="card-title mb-3">Agenda <%= monthName %> <%= year %></h2>
+  <% if (!events.length) { %>
+    <div class="empty">Tidak ada tenggat tugas, agenda, maupun iuran pada bulan ini.</div>
+  <% } else { %>
+    <ul class="divide-y bg-white border border-slate-200 rounded-xl px-4">
+      <% events.forEach(function (item) { %>
+        <li class="py-2 flex items-center justify-between gap-3 text-sm">
+          <div class="min-w-0 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full shrink-0 <%= toneBar[item.tone] %>"></span>
+            <a href="<%= item.href %>" class="truncate hover:underline"><%= item.title %></a>
+            <span class="text-xs text-slate-500 truncate hidden sm:inline"><%= item.subtitle %></span>
+          </div>
+          <span class="text-xs text-slate-500 whitespace-nowrap"><%= tanggal(item.date) %><%= item.time ? ' ' + String(item.time).slice(0, 5) : '' %></span>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<%- include('../partials/foot') %>

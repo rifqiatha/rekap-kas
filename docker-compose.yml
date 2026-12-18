@@ -1,0 +1,32 @@
+services:
+  uang-kas-kelas:
+    build: .
+    container_name: uang-kas-kelas
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      NODE_ENV: production
+      DB_PATH: /data/app.db
+      # Folder foto diletakkan di luar image. Kalau dibiarkan di dalam image,
+      # setiap `docker compose up --build` akan membuang foto-foto lama.
+      UPLOADS_DIR: /data/uploads
+      UPLOAD_MAX_MB: 32
+      DEMO_LOGIN: "false"
+      COOKIE_SECURE: "false"
+      TRUST_PROXY: "true"
+      SESSION_SECRET: "${SESSION_SECRET:?isi SESSION_SECRET di file .env (64 karakter hex acak)}"
+    volumes:
+      # HOST_DATA_ZWATEN dipetakan ke /data, lalu database (app.db) dan foto
+      # (uploads) dipisah di dalamnya. Ganti HOST_DATA_ZWATEN di file .env
+      # dengan folder yang benar-benar mau dipakai — kalau salah, Docker akan
+      # membuat folder kosong dan seluruh data_class terlihat hilang.
+      - ${HOST_DATA_ZWATEN:-./hostdata}:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

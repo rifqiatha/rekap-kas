@@ -1,0 +1,52 @@
+# Unit systemd untuk Uang Kas Kelas (Fastify + SQLite).
+#
+# Pasang:
+#   sudo cp deploy/uang-kas.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now uang-kas
+#
+# Perintah berguna:
+#   sudo systemctl status uang-kas
+#   sudo systemctl restart uang-kas
+#   journalctl -u uang-kas -f
+
+[Unit]
+Description=Uang Kas Kelas (Fastify)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+
+# Ganti path ini sesuai lokasi project di server.
+WorkingDirectory=/var/www/uang-kas/server
+ExecStart=/usr/bin/node src/index.js
+
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=COOKIE_SECURE=true
+Environment=TRUST_PROXY=true
+Environment=DEMO_LOGIN=false
+# Taruh SESSION_SECRET di file terpisah agar tidak ikut tersimpan di unit ini:
+#   sudo install -m 600 -o www-data -g www-data /dev/null /etc/uang-kas.env
+#   echo 'SESSION_SECRET=<64 hex random>' | sudo tee -a /etc/uang-kas.env
+EnvironmentFile=-/etc/uang-kas.env
+
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+# Pengetatan ringan.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# Folder yang boleh ditulis: database dan berkas unggahan.
+ReadWritePaths=/var/www/uang-kas/server/data /var/www/uang-kas/public/uploads
+
+[Install]
+WantedBy=multi-user.target

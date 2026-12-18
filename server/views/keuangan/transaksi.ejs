@@ -1,0 +1,181 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="page-title">Arus Kas</h1>
+    <p class="text-sm text-slate-500">
+      <% if (filters.period) { %>Periode <%= periode(filters.period) %> · <% } else { %>Seluruh periode · <% } %>
+      Dana: <strong><%= saldo.nama %></strong> · saldo berjalan <%= rupiah(saldo.saldo) %> · masuk <%= rupiah(totals.masuk) %>, keluar <%= rupiah(totals.keluar) %>
+    </p>
+  </div>
+  <div class="page-actions">
+    <a href="/keuangan/dana" class="btn">Dana &amp; saldo</a>
+    <a href="/keuangan/laporan<%= filters.period ? '?periode=' + filters.period : '' %>" class="btn">Laporan bulanan</a>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2">
+    <!-- Penyaring -->
+    <form method="get" action="/keuangan/transaksi" class="p-4 bg-white rounded-xl border border-slate-200 mb-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
+      <label class="block"><span class="text-xs text-slate-500">Dana</span>
+        <select name="dana" class="mt-1">
+          <option value="semua">Semua dana</option>
+          <% funds.forEach(function (f) { %>
+            <option value="<%= f.slug %>" <%= filters.fund === f.slug ? 'selected' : '' %>><%= f.name %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Periode</span>
+        <select name="periode" class="mt-1">
+          <option value="">Semua</option>
+          <% periodOptions.forEach(function (o) { %><option value="<%= o.value %>" <%= filters.period === o.value ? 'selected' : '' %>><%= o.label %></option><% }) %>
+        </select>
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Jenis</span>
+        <select name="jenis" class="mt-1">
+          <option value="">Semua</option>
+          <option value="in" <%= filters.type === 'in' ? 'selected' : '' %>>Debit (masuk)</option>
+          <option value="out" <%= filters.type === 'out' ? 'selected' : '' %>>Kredit (keluar)</option>
+        </select>
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Kategori</span>
+        <select name="kategori" class="mt-1">
+          <option value="">Semua</option>
+          <% allCategories.forEach(function (c) { %>
+            <option value="<%= c.id %>" <%= String(filters.categoryId) === String(c.id) ? 'selected' : '' %>><%= c.name %> (<%= c.type === 'in' ? 'masuk' : 'keluar' %>)</option>
+          <% }) %>
+        </select>
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Cari</span><input name="cari" value="<%= filters.search %>" class="mt-1" /></label>
+      <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-5">
+        <button class="btn btn-primary">Terapkan</button>
+        <a href="/keuangan/transaksi" class="btn">Reset</a>
+      </div>
+    </form>
+
+    <!-- Tabel transaksi -->
+    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+      <table class="text-sm">
+        <thead>
+          <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+            <th class="px-3 py-2">Tanggal</th>
+            <th class="px-3 py-2">Kategori</th>
+            <th class="px-3 py-2">Keterangan</th>
+            <th class="px-3 py-2 text-right">Nominal</th>
+            <% if (izin.kasKelola) { %><th class="px-3 py-2"></th><% } %>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (!list.length) { %>
+            <tr><td colspan="5" class="px-3 py-6 text-center text-slate-500">Belum ada transaksi pada penyaring ini.</td></tr>
+          <% } %>
+          <% list.forEach(function (t) { %>
+            <tr class="border-b border-slate-100">
+              <td class="px-3 py-2 whitespace-nowrap"><%= tanggal(t.transacted_on) %></td>
+              <td class="px-3 py-2"><%= t.category %><% if (t.member_name) { %><span class="text-xs text-slate-400"> · <%= t.member_name %></span><% } %></td>
+              <td class="px-3 py-2 text-slate-600">
+                <%= t.note || '' %>
+                <% if (t.counterparty) { %><span class="text-xs text-slate-400">bayar ke <%= t.counterparty %></span><% } %>
+                <% if (t.reference) { %><span class="text-xs text-slate-400">ref <%= t.reference %></span><% } %>
+              </td>
+              <td class="px-3 py-2 text-right whitespace-nowrap <%= t.type === 'in' ? 'text-emerald-700' : 'text-rose-700' %>">
+                <%= t.type === 'in' ? '+' : '-' %><%= rupiah(t.amount) %>
+              </td>
+              <% if (izin.kasKelola) { %>
+                <td class="px-3 py-2 text-right">
+                  <form method="post" action="/keuangan/transaksi/<%= t.id %>/hapus" onsubmit="return confirm('Hapus transaksi ini?')" class="inline">
+                    <input type="hidden" name="periode" value="<%= filters.period || '' %>" />
+                    <input type="hidden" name="dana" value="<%= filters.fund || '' %>" />
+                    <button class="btn btn-sm btn-ghost btn-danger">hapus</button>
+                  </form>
+                </td>
+              <% } %>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="space-y-6">
+    <!-- Tambah transaksi -->
+    <% if (izin.kasKelola) { %>
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Catat transaksi</h2>
+      <form method="post" action="/keuangan/transaksi" class="grid gap-3 text-sm">
+        <input type="hidden" name="periode" value="<%= filters.period || '' %>" />
+        <label class="block"><span class="text-xs text-slate-500">Dana</span>
+          <select name="dana" class="mt-1">
+            <% funds.forEach(function (f) { %>
+              <option value="<%= f.slug %>" <%= filters.fund === f.slug ? 'selected' : '' %>><%= f.name %></option>
+            <% }) %>
+          </select>
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><span class="text-xs text-slate-500">Jenis</span>
+            <select name="type" class="mt-1">
+              <option value="in">Debit — uang masuk</option>
+              <option value="out">Kredit — uang keluar</option>
+            </select></label>
+          <label class="block"><span class="text-xs text-slate-500">Tanggal</span><input name="transacted_on" type="date" class="mt-1" /></label>
+        </div>
+        <label class="block"><span class="text-xs text-slate-500">Kategori</span>
+          <select name="category_id" class="mt-1">
+            <optgroup label="Pemasukan">
+              <% categoriesIn.forEach(function (c) { %><option value="<%= c.id %>"><%= c.label %></option><% }) %>
+            </optgroup>
+            <optgroup label="Pengeluaran">
+              <% categoriesOut.forEach(function (c) { %><option value="<%= c.id %>"><%= c.label %></option><% }) %>
+            </optgroup>
+          </select></label>
+        <label class="block"><span class="text-xs text-slate-500">Nominal (boleh "Rp 25.000")</span><input name="amount" required class="mt-1" /></label>
+        <label class="block"><span class="text-xs text-slate-500">Anggota (untuk iuran)</span>
+          <select name="member_id" class="mt-1">
+            <option value="">Tidak ada</option>
+            <% members.forEach(function (m) { %><option value="<%= m.id %>"><%= kapital(m.name) %></option><% }) %>
+          </select></label>
+        <label class="block"><span class="text-xs text-slate-500">Keterangan</span><input name="note" class="mt-1" /></label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><span class="text-xs text-slate-500">Dibayar ke / dari</span><input name="counterparty" class="mt-1" /></label>
+          <label class="block"><span class="text-xs text-slate-500">No. referensi</span><input name="reference" class="mt-1" /></label>
+        </div>
+        <button class="btn btn-primary">Simpan transaksi</button>
+        <p class="text-xs text-slate-500">Memasang kategori "Iuran Kelas" beserta anggota akan otomatis mengurangi tunggakan iuran.</p>
+      </form>
+    </section>
+    <% } %>
+
+    <!-- Kategori -->
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Kategori kas</h2>
+      <div class="space-y-1 text-sm mb-4">
+        <% allCategories.forEach(function (c) { %>
+          <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+            <span class="truncate"><%= c.name %> <span class="text-xs text-slate-400"><%= c.type === 'in' ? 'masuk' : 'keluar' %></span></span>
+            <% if (izin.kasKelola) { %>
+              <form method="post" action="/keuangan/kategori/<%= c.id %>/hapus" onsubmit="return confirm('Hapus kategori ini? Transaksi lama tetap tersimpan.')">
+                <input type="hidden" name="periode" value="<%= filters.period || '' %>" />
+                <button class="btn btn-sm btn-ghost btn-danger">hapus</button>
+              </form>
+            <% } %>
+          </div>
+        <% }) %>
+        <% if (!allCategories.length) { %><p class="text-slate-500">Belum ada kategori.</p><% } %>
+      </div>
+
+      <% if (izin.kasKelola) { %>
+        <form method="post" action="/keuangan/kategori" class="grid gap-2 text-sm border-t border-slate-200 pt-3">
+          <input type="hidden" name="periode" value="<%= filters.period || '' %>" />
+          <label class="block"><span class="text-xs text-slate-500">Nama kategori</span><input name="name" required class="mt-1" /></label>
+          <label class="block"><span class="text-xs text-slate-500">Jenis</span>
+            <select name="type" class="mt-1"><option value="in">Pemasukan</option><option value="out">Pengeluaran</option></select>
+          </label>
+          <button class="btn">Tambah kategori</button>
+        </form>
+      <% } %>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/foot') %>

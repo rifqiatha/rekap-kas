@@ -1,0 +1,116 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <p class="page-eyebrow">Keuangan</p>
+    <h1 class="page-title">Dana &amp; Saldo</h1>
+    <p class="page-desc">Setiap dana punya saldo sendiri. Saldo berjalan terus: uang yang sudah masuk tidak hilang kecuali dipakai untuk pengeluaran.</p>
+  </div>
+  <div class="page-actions">
+    <a href="/keuangan" class="btn">Ringkasan kas</a>
+  </div>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card card-pad lg:col-span-2">
+    <p class="kpi-label">Total saldo semua dana</p>
+    <p class="kpi-value <%= totalSaldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %>"><%= rupiah(totalSaldo) %></p>
+    <p class="kpi-note">dana kas + dana lain yang tidak diarsipkan</p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Jumlah dana</p>
+    <p class="kpi-value"><%= funds.length %></p>
+    <p class="kpi-note">dana aktif</p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Dana terbesar</p>
+    <% const top = funds.slice().sort(function (a, b) { return b.saldo - a.saldo; })[0]; %>
+    <p class="kpi-value text-base"><%= top ? rupiah(top.saldo) : '—' %></p>
+    <p class="kpi-note"><%= top ? top.name : 'belum ada dana' %></p>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-4">
+    <% funds.forEach(function (f) { %>
+      <a href="/keuangan/dana/<%= f.slug %>" class="card card-pad block hover:border-indigo-300 transition">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">
+              <%= f.name %>
+              <% if (f.is_default) { %><span class="badge badge-indigo">dana utama</span><% } %>
+            </h2>
+            <p class="text-sm text-slate-500"><%= f.description || 'Tanpa keterangan.' %></p>
+          </div>
+          <p class="text-xl font-semibold whitespace-nowrap <%= f.saldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %>">
+            <%= rupiah(f.saldo) %>
+          </p>
+        </div>
+        <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
+          <div>
+            <dt class="text-xs text-slate-500">Setoran anggota</dt>
+            <dd class="font-medium text-emerald-700"><%= rupiah(f.setoran) %></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Pemasukan lain</dt>
+            <dd class="font-medium text-emerald-700"><%= rupiah(f.masuk) %></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Pengeluaran</dt>
+            <dd class="font-medium text-rose-700"><%= rupiah(f.keluar) %></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Mutasi terakhir</dt>
+            <dd class="font-medium"><%= f.tanggal || '—' %></dd>
+          </div>
+        </dl>
+      </a>
+    <% }) %>
+
+    <% if (!funds.length) { %>
+      <div class="empty">Belum ada dana. Tambahkan lewat formulir di samping.</div>
+    <% } %>
+  </div>
+
+  <div class="space-y-6">
+    <% if (izin.kasKelola) { %>
+      <section class="card card-pad">
+        <h2 class="card-title mb-3">Tambah dana</h2>
+        <form method="post" action="/keuangan/dana" class="space-y-3 text-sm">
+          <label class="block">
+            <span class="field-label">Nama dana</span>
+            <input name="name" required placeholder="mis. Dana Jalan-jalan" />
+          </label>
+          <label class="block">
+            <span class="field-label">Keterangan</span>
+            <textarea name="description" rows="2" placeholder="Untuk apa dana ini dikumpulkan"></textarea>
+          </label>
+          <label class="block">
+            <span class="field-label">Warna</span>
+            <select name="color">
+              <option value="indigo">Indigo</option>
+              <option value="emerald">Hijau</option>
+              <option value="amber">Kuning</option>
+              <option value="rose">Merah</option>
+              <option value="sky">Biru</option>
+            </select>
+          </label>
+          <button class="btn btn-primary w-full">Simpan dana</button>
+          <p class="hint">Dana baru mulai dengan saldo Rp 0. Setoran anggota dan pengeluarannya dicatat setelah dana dibuat.</p>
+        </form>
+      </section>
+    <% } %>
+
+    <section class="card card-pad">
+      <h2 class="card-title mb-2">Cara kerja saldo</h2>
+      <ul class="text-sm text-slate-600 space-y-2 list-disc pl-5">
+        <li>Uang yang sudah masuk anggota menambah saldo dan <strong>tidak direset</strong> tiap bulan.</li>
+        <li>Setiap pengeluaran mengurangi saldo dana tempat pengeluaran dicatat.</li>
+        <li>Dana Kas Kelas dan Dana Jalan-jalan dipisahkan, jadi pengeluaran jalan-jalan tidak menyentuh kas utama.</li>
+        <li>Saldo dihitung otomatis: setoran anggota + pemasukan lain − pengeluaran.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/foot') %>

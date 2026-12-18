@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= title %> — Catatan Uang (JS)</title>
+  <link rel="stylesheet" href="<%= stylesheetUrl %>" />
+</head>
+<body class="min-h-full bg-slate-50 text-slate-800 font-sans">
+  <div class="max-w-5xl mx-auto p-6">
+  <%- include('partials/nav') %>
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-bold">Dashboard</h1>
+      <div class="flex gap-3 items-center">
+        <span class="text-sm text-slate-500"><%= user.name %> (<%= user.mode %>)</span>
+        <a href="/keuangan" class="text-indigo-600 text-sm">Keuangan</a>
+        <a href="/anggota" class="text-indigo-600 text-sm">Anggota</a>
+        <form method="post" action="/logout" class="inline"><button class="text-sm text-red-600">Keluar</button></form>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4 mb-6">
+      <div class="p-5 bg-white rounded-xl border border-slate-200">
+        <div class="text-sm text-slate-500">Total masuk</div>
+        <div class="text-2xl font-bold text-green-700">Rp <%= Number(totals.masuk).toLocaleString('id-ID') %></div>
+      </div>
+      <div class="p-5 bg-white rounded-xl border border-slate-200">
+        <div class="text-sm text-slate-500">Total keluar</div>
+        <div class="text-2xl font-bold text-red-700">Rp <%= Number(totals.keluar).toLocaleString('id-ID') %></div>
+      </div>
+    </div>
+
+    <div class="p-5 bg-white rounded-xl border border-slate-200">
+      <h2 class="font-semibold mb-3">Transaksi terbaru</h2>
+      <% if (recent.length === 0) { %>
+        <p class="text-slate-500 text-sm">Belum ada transaksi.</p>
+      <% } else { %>
+        <ul class="divide-y divide-slate-100">
+          <% recent.forEach(function(t){ %>
+            <li class="py-2 flex justify-between text-sm">
+              <span><%= t.transacted_on %> — <%= t.category %> <%= t.note ? '('+t.note+')' : '' %></span>
+              <span class="<%= t.type === 'in' ? 'text-green-700' : 'text-red-700' %> font-medium">
+                <%= t.type === 'in' ? '+' : '-' %>Rp <%= Number(t.amount).toLocaleString('id-ID') %>
+              </span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+</body>
+</html>

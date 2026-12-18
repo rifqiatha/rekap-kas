@@ -1,0 +1,449 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="page-title">Galeri Kenangan</h1>
+    <p class="text-sm text-slate-500">Foto & video teman-teman kelas — tanpa batas ukuran file (default 32 MB, atur via <code>UPLOAD_MAX_MB</code>)</p>
+  </div>
+  <div class="page-actions">
+    <% if (izin.galeriKelola) { %>
+      <button type="button" class="btn btn-primary" data-modal-open="modal-upload">Tambah foto/video</button>
+    <% } %>
+  </div>
+</div>
+
+<% if (query.tersimpan) { %>
+  <div class="mb-4 px-4 py-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm border border-emerald-200">File berhasil diunggah.</div>
+<% } %>
+<% if (query.hapus) { %>
+  <div class="mb-4 px-4 py-3 rounded-xl bg-amber-50 text-amber-800 text-sm border border-amber-200">File dihapus.</div>
+<% } %>
+<% if (query.gagal) { %>
+  <div class="mb-4 px-4 py-3 rounded-xl bg-rose-50 text-rose-800 text-sm border border-rose-200"><%= query.gagal %></div>
+<% } %>
+
+<!-- Grid galeri -->
+<% if (!items.length) { %>
+  <div class="card card-pad text-center py-12">
+    <svg class="w-16 h-16 mx-auto text-slate-300 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14"/><circle cx="12" cy="12" r="4"/><path d="M16 8h.01"/><path d="M12 8h.01"/><path d="M8 8h.01"/></svg>
+    <p class="text-slate-500">Belum ada kenangan. Klik "Tambah foto/video" untuk memulai.</p>
+    <% if (izin.galeriKelola) { %><p class="text-xs text-slate-400 mt-2">Format: JPG, PNG, WebP, GIF, MP4, WebM, MOV, dll.</p><% } %>
+  </div>
+<% } else { %>
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mb-6" id="galeri-grid">
+    <% items.forEach(function (item) { %>
+      <article class="group relative bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg transition" data-id="<%= item.id %>">
+        <!-- area foto/video: diklik untuk membuka form edit (bila pengguna punya izin) -->
+        <div class="relative bg-slate-100 <%= izin.galeriKelola ? 'cursor-pointer' : '' %>"
+             <% if (izin.galeriKelola) { %>data-modal-open="modal-edit-<%= item.id %>"<% } %>>
+          <% if (item.kind === 'video') { %>
+            <video class="w-full aspect-video object-cover bg-slate-100" muted preload="metadata" playsinline>
+              <source src="/public/<%= item.file_path %>" type="<%= item.mime_type %>">
+            </video>
+            <div class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition pointer-events-none">
+              <svg class="w-12 h-12 text-white" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+            </div>
+            <span class="absolute bottom-2 right-2 text-xs px-1.5 py-0.5 rounded bg-black/70 text-white">Video</span>
+          <% } else { %>
+            <img src="/public/<%= item.file_path %>" alt="<%= item.title || 'Kenangan' %>" class="w-full aspect-square object-cover bg-slate-100" loading="lazy" />
+          <% } %>
+          <% if (item.fotoTambahan && item.fotoTambahan.length) { %>
+            <span class="absolute bottom-2 left-2 inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-black/70 text-white">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 10h18M7 3h10" /></svg>
+              <%= item.fotoTambahan.length + 1 %> foto
+            </span>
+          <% } %>
+        </div>
+
+        <div class="p-3 space-y-1">
+          <% if (item.title) { %>
+            <h3 class="font-medium text-sm truncate group-hover:text-indigo-600"><%= item.title %></h3>
+          <% } %>
+          <p class="text-[11px] text-slate-500 truncate"><%= item.description || 'Tanpa deskripsi' %></p>
+          <p class="text-[10px] text-slate-400"><%= item.uploader_name ? 'Oleh ' + item.uploader_name : '' %> · <%= new Date(item.created_at).toLocaleDateString('id-ID', {day:'numeric',month:'short',year:'numeric'}) %></p>
+        </div>
+
+        <% if (izin.galeriKelola) { %>
+          <!-- Tombol aksi selalu terlihat (tidak bergantung pada hover) supaya
+               edit & hapus tidak pernah sembunyi dari pengguna. Foto di
+               bawahnya juga bisa diklik untuk langsung membuka form edit. -->
+          <div class="absolute top-2 right-2 flex gap-1">
+            <button type="button" class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-700 shadow"
+                    data-modal-open="modal-edit-<%= item.id %>" aria-label="Edit kenangan" title="Edit kenangan">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <form method="post" action="/galeri/<%= item.id %>/hapus" onsubmit="return confirm('Hapus kenangan ini?')">
+              <button class="w-7 h-7 rounded-full bg-rose-600 text-white flex items-center justify-center hover:bg-rose-700 shadow" aria-label="Hapus kenangan" title="Hapus kenangan">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </form>
+          </div>
+        <% } %>
+      </article>
+    <% }) %>
+  </div>
+
+  <!-- Paginasi -->
+  <% if (totalPages > 1) { %>
+    <nav class="flex items-center justify-center gap-1">
+      <% if (page > 1) { %>
+        <a href="/galeri?halaman=<%= page - 1 %>" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm">&laquo; Sebelumnya</a>
+      <% } %>
+      <span class="px-3 py-1.5 text-sm text-slate-600">Halaman <%= page %> dari <%= totalPages %></span>
+      <% if (page < totalPages) { %>
+        <a href="/galeri?halaman=<%= page + 1 %>" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm">Selanjutnya &raquo;</a>
+      <% } %>
+    </nav>
+  <% } %>
+<% } %>
+
+<!-- Modal Upload -->
+<% if (izin.galeriKelola) { %>
+<dialog class="modal" id="modal-upload">
+  <form method="post" action="/galeri/upload" class="contents" data-upload-form>
+    <div class="modal-head">
+      <div>
+        <h2 class="card-title">Tambah kenangan</h2>
+        <p class="hint">Pilih foto atau video. Ukuran bebas sampai <%= maxUploadMb %> MB.</p>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body space-y-3 text-sm">
+      <!-- Wrapper untuk semua input tersembunyi hasil pembacaan berkas. -->
+      <div data-galeri-targets></div>
+
+      <label class="block">
+        <span class="field-label">File</span>
+        <input type="file" accept="image/*,video/*" multiple class="text-sm" data-galeri-file />
+      </label>
+      <p class="hint" data-galeri-info>Pilih satu atau beberapa berkas sekaligus (Ctrl/Shift klik). Maksimal <%= maxUploadMb %> MB per berkas.</p>
+
+      <label class="block">
+        <span class="field-label">Judul (opsional)</span>
+        <input name="title" placeholder="mis. Wisuda, Liburan, Ulang tahun" />
+      </label>
+
+      <label class="block">
+        <span class="field-label">Deskripsi (opsional)</span>
+        <textarea name="description" rows="2" placeholder="Cerita singkat di balik kenangan ini"></textarea>
+      </label>
+
+      <label class="block">
+        <span class="field-label">Diupload atas nama (opsional)</span>
+        <select name="member_id">
+          <option value="">— Pilih anggota —</option>
+          <% membersList?.forEach(function (m) { %>
+            <option value="<%= m.id %>"><%= kapital(m.name) %></option>
+          <% }) %>
+        </select>
+      </label>
+
+      <label class="check-row flex items-center gap-2">
+        <input type="checkbox" name="berkas_semua" value="1" checked style="width:auto;" />
+        <span class="text-xs">Judul &amp; deskripsi berlaku untuk semua berkas</span>
+      </label>
+
+      <p class="hint">Format: gambar (JPG, PNG, WebP, GIF, AVIF) & video (MP4, WebM, MOV, AVI, MKV). SVG & font tidak didukung di galeri.</p>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn" data-modal-close>Batal</button>
+      <button class="btn btn-primary" data-galeri-submit disabled>Pilih berkas dulu</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+
+<!-- Modal edit: satu dialog untuk setiap kenangan, dibuat hanya bila ada
+     item supaya halaman tidak memuat dialog kosong yang tidak berguna. -->
+<% if (izin.galeriKelola) { %>
+  <% items.forEach(function (item) { %>
+<dialog class="modal" id="modal-edit-<%= item.id %>">
+  <form method="post" action="/galeri/<%= item.id %>" class="contents">
+    <div class="modal-head">
+      <div>
+        <h2 class="card-title">Edit kenangan</h2>
+        <p class="hint">Ganti foto/video, atau perbarui judul dan deskripsinya. Kosongkan berkas bila tidak ingin menukar foto.</p>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body space-y-3 text-sm">
+      <!-- Pratinjau berkas yang sekarang tersimpan. -->
+      <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50">
+        <% if (item.kind === 'video') { %>
+          <video src="/public/<%= item.file_path %>" class="w-16 h-12 object-cover rounded-lg shrink-0" muted loop playsinline></video>
+        <% } else { %>
+          <img src="/public/<%= item.file_path %>" alt="" class="w-16 h-12 object-cover rounded-lg shrink-0" />
+        <% } %>
+        <div class="min-w-0">
+          <p class="text-sm font-medium truncate"><%= item.file_path.split('/').pop() %></p>
+          <p class="text-xs text-slate-500">Foto sampul — yang tampil di kartu galeri</p>
+        </div>
+      </div>
+
+      <div data-edit-targets></div>
+
+      <label class="block">
+        <span class="field-label">Ganti foto sampul (opsional)</span>
+        <input type="file" accept="image/*,video/*" class="text-sm" data-edit-file />
+      </label>
+      <p class="hint" data-edit-info>Biarkan kosong kalau foto sampul yang sekarang sudah benar.</p>
+
+
+      <label class="block">
+        <span class="field-label">Judul</span>
+        <input name="title" value="<%= item.title || '' %>" placeholder="mis. Wisuda, Liburan, Ulang tahun" />
+      </label>
+
+      <label class="block">
+        <span class="field-label">Deskripsi</span>
+        <textarea name="description" rows="2" placeholder="Cerita singkat di balik kenangan ini"><%= item.description || '' %></textarea>
+      </label>
+
+      <label class="block">
+        <span class="field-label">Diupload atas nama</span>
+        <select name="member_id">
+          <option value="">— Pilih anggota —</option>
+          <% membersList?.forEach(function (m) { %>
+            <option value="<%= m.id %>" <%= String(item.uploaded_by_member_id) === String(m.id) ? 'selected' : '' %>><%= kapital(m.name) %></option>
+          <% }) %>
+        </select>
+      </label>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn" data-modal-close>Batal</button>
+      <button class="btn btn-primary" data-edit-submit>Simpan perubahan</button>
+    </div>
+  </form>
+
+  <!-- Foto tambahan: form kedua yang berdiri sendiri.
+     Tag form tidak boleh diletakkan di dalam form lain — browser akan
+     membuang yang di dalam, jadi tombolnya jadi tidak bekerja. Karena itu
+     form ini dibuat sebagai saudara, bukan anak dari form edit di atas. -->
+  <form method="post" action="/galeri/<%= item.id %>/foto"
+        class="px-5 py-4 border-t border-slate-200 space-y-2 text-sm">
+    <h3 class="font-medium">Foto tambahan</h3>
+    <p class="hint">
+      Tambahkan banyak foto sekaligus. Foto yang sudah ada tetap menjadi foto
+      sampul di kartu galeri; foto baru hanya muncul ketika kartu diklik.
+    </p>
+
+    <% if (item.fotoTambahan && item.fotoTambahan.length) { %>
+      <div class="grid grid-cols-3 gap-2 my-2">
+        <% item.fotoTambahan.forEach(function (f) { %>
+          <div class="relative">
+            <% if (f.kind === 'video') { %>
+              <video src="/public/<%= f.file_path %>" class="w-full aspect-square object-cover rounded-lg border border-slate-200" muted></video>
+            <% } else { %>
+              <img src="/public/<%= f.file_path %>" alt="" class="w-full aspect-square object-cover rounded-lg border border-slate-200" loading="lazy" />
+            <% } %>
+            <!-- Form hapus: dideklarasikan sebagai saudara, lalu dipanggil
+                 lewat atribut `form` pada tombolnya. -->
+            <button type="submit"
+                    form="hapus-foto-<%= item.id %>-<%= f.id %>"
+                    class="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center hover:bg-rose-700"
+                    aria-label="Hapus foto tambahan">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+
+    <div data-foto-tambahan-targets></div>
+    <input type="file" accept="image/*,video/*" multiple class="text-sm w-full" data-foto-tambahan-file />
+    <p class="hint" data-foto-tambahan-info>Pilih satu atau beberapa berkas sekaligus.</p>
+    <button class="btn btn-sm btn-primary" data-foto-tambahan-submit disabled>Tambah foto</button>
+  </form>
+
+  <% /* Form hapus: ditulis sebagai saudara form tambah foto di atas, bukan
+         di dalamnya — tag form di dalam form lain dibuang browser, lalu
+         tombol hapus yang menunjuk ke form itu ikut jadi tidak bekerja. */ %>
+  <% (item.fotoTambahan || []).forEach(function (f) { %>
+    <form id="hapus-foto-<%= item.id %>-<%= f.id %>" method="post"
+          action="/galeri/<%= item.id %>/foto/<%= f.id %>/hapus"
+          onsubmit="return confirm('Hapus foto tambahan ini?')"></form>
+  <% }) %>
+  <% }) %>
+<% } %>
+
+<script>
+  /* Unggah banyak berkas sekaligus.
+     Setiap berkas dibaca jadi data URL lalu ditaruh pada input tersembunyi
+     bernama file_data. Formulir boleh punya banyak input dengan nama sama;
+     sisi server mengumpulkan semuanya menjadi satu daftar. */
+  (function () {
+    var file = document.querySelector('[data-galeri-file]');
+    var targets = document.querySelector('[data-galeri-targets]');
+    var info = document.querySelector('[data-galeri-info]');
+    var submit = document.querySelector('[data-galeri-submit]');
+    if (!file || !targets || !submit) return;
+
+    function humanUkuran(byte) {
+      if (byte < 1024) return byte + ' B';
+      if (byte < 1048576) return Math.round(byte / 1024) + ' KB';
+      return (byte / 1048576).toFixed(1) + ' MB';
+    }
+
+    file.addEventListener('change', function () {
+      var pilihan = Array.prototype.slice.call(file.files || []);
+      // Pilihan lama dibuang supaya data URL sebelumnya tidak ikut terkirim
+      // ketika berkas diganti beberapa kali.
+      targets.innerHTML = '';
+      submit.disabled = true;
+      submit.textContent = 'Pilih berkas dulu';
+
+      if (!pilihan.length) {
+        if (info) info.textContent = 'Pilih satu atau beberapa berkas sekaligus (Ctrl/Shift klik).';
+        return;
+      }
+
+      var tertunda = pilihan.length;
+      pilihan.forEach(function (berkas) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'file_data';
+
+        var chip = document.createElement('span');
+        chip.style.cssText = 'display:inline-flex;align-items:center;margin:.125rem .25rem .125rem 0;padding:.25rem .5rem;border:1px solid #cbd5e1;border-radius:.5rem;font-size:.75rem;background:#f8fafc';
+        chip.textContent = berkas.name + ' (' + humanUkuran(berkas.size) + ')';
+
+        var reader = new FileReader();
+        reader.onload = function () {
+          input.value = reader.result;
+          targets.appendChild(input);
+          targets.appendChild(chip);
+          // Tombol baru aktif setelah semua berkas selesai dibaca, supaya
+          // tidak ada berkas yang diam-diam belum terkirim.
+          if (--tertunda === 0) {
+            submit.disabled = false;
+            submit.textContent = 'Simpan ' + pilihan.length + ' berkas';
+          }
+        };
+        reader.onerror = function () {
+          if (--tertunda === 0) submit.textContent = 'Simpan ' + pilihan.length + ' berkas';
+        };
+        reader.readAsDataURL(berkas);
+      });
+
+      if (info) info.textContent = 'Membaca ' + pilihan.length + ' berkas…';
+    });
+  })();
+
+  /* Edit kenangan: berkas pengganti bersifat opsional. Kalau tidak ada berkas
+     dipilih, form tetap bisa dikirim untuk mengubah judul/deskripsi saja. */
+  document.querySelectorAll('[data-edit-file]').forEach(function (file) {
+    var dialog = file.closest('dialog');
+    var targets = dialog.querySelector('[data-edit-targets]');
+    var info = dialog.querySelector('[data-edit-info]');
+    var submit = dialog.querySelector('[data-edit-submit]');
+
+    function bersihkan() {
+      targets.innerHTML = '';
+      submit.textContent = 'Simpan perubahan';
+      submit.disabled = false;
+      if (info) info.textContent = 'Biarkan kosong kalau foto yang sekarang sudah benar.';
+    }
+
+    bersihkan();
+
+    file.addEventListener('change', function () {
+      targets.innerHTML = '';
+      var berkas = file.files && file.files[0];
+      if (!berkas) {
+        bersihkan();
+        return;
+      }
+
+      submit.disabled = true;
+      submit.textContent = 'Membaca berkas…';
+      if (info) info.textContent = 'Mengganti berkas yang sekarang: ' + berkas.name + '.';
+
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'file_data';
+      var reader = new FileReader();
+      reader.onload = function () {
+        input.value = reader.result;
+        targets.appendChild(input);
+        submit.disabled = false;
+        submit.textContent = 'Simpan perubahan';
+      };
+      reader.onerror = function () {
+        bersihkan();
+        if (info) info.textContent = 'Gagal membaca berkas. Pilih ulang.';
+      };
+      reader.readAsDataURL(berkas);
+    });
+  });
+
+  /* Tambah foto tambahan ke satu kenangan: boleh banyak berkas sekaligus. */
+  document.querySelectorAll('[data-foto-tambahan-file]').forEach(function (file) {
+    var form = file.closest('form');
+    var targets = form.querySelector('[data-foto-tambahan-targets]');
+    var info = form.querySelector('[data-foto-tambahan-info]');
+    var submit = form.querySelector('[data-foto-tambahan-submit]');
+
+    function humanUkuran(byte) {
+      if (byte < 1024) return byte + ' B';
+      if (byte < 1048576) return Math.round(byte / 1024) + ' KB';
+      return (byte / 1048576).toFixed(1) + ' MB';
+    }
+
+    function bersihkan() {
+      targets.innerHTML = '';
+      submit.disabled = true;
+      submit.textContent = 'Tambah foto';
+      if (info) info.textContent = 'Pilih satu atau beberapa berkas sekaligus.';
+    }
+
+    bersihkan();
+
+    file.addEventListener('change', function () {
+      var pilihan = Array.prototype.slice.call(file.files || []);
+      targets.innerHTML = '';
+      bersihkan();
+      if (!pilihan.length) return;
+
+      var tertunda = pilihan.length;
+      pilihan.forEach(function (berkas) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'file_data';
+
+        var chip = document.createElement('span');
+        chip.style.cssText = 'display:inline-flex;margin:.125rem .25rem .125rem 0;padding:.25rem .5rem;border:1px solid #cbd5e1;border-radius:.5rem;font-size:.75rem;background:#f8fafc';
+        chip.textContent = berkas.name + ' (' + humanUkuran(berkas.size) + ')';
+
+        var reader = new FileReader();
+        reader.onload = function () {
+          input.value = reader.result;
+          targets.appendChild(input);
+          targets.appendChild(chip);
+          // Tombol baru aktif setelah semua berkas selesai dibaca, supaya
+          // tidak ada foto yang diam-diam belum terkirim.
+          if (--tertunda === 0) {
+            submit.disabled = false;
+            submit.textContent = 'Tambah ' + pilihan.length + ' foto';
+            if (info) info.textContent = 'Siap ditambahkan ' + pilihan.length + ' foto tambahan.';
+          }
+        };
+        reader.onerror = function () {
+          if (--tertunda === 0) if (info) info.textContent = 'Sebagian berkas gagal dibaca.';
+        };
+        reader.readAsDataURL(berkas);
+      });
+
+      if (info) info.textContent = 'Membaca ' + pilihan.length + ' berkas…';
+    });
+  });
+</script>
+
+<%- include('../partials/foot') %>

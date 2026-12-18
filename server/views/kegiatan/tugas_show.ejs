@@ -1,0 +1,185 @@
+<%- include('../partials/head') %>
+
+<%
+  const s = statusMap[assignment.status] || statusMap.belum;
+  const p = priorityMap[assignment.priority] || priorityMap.normal;
+  const left = countdown(assignment.due_at);
+%>
+
+<div class="mb-6">
+  <a href="/kegiatan/tugas" class="text-sm text-indigo-600 hover:underline">← Semua tugas</a>
+  <div class="flex items-start justify-between gap-4 flex-wrap mt-1">
+    <div class="min-w-0">
+      <h1 class="page-title"><%= assignment.title %></h1>
+      <p class="text-sm text-slate-500">
+        <% if (assignment.course_id) { %>
+          <a href="/kegiatan/matakuliah/<%= assignment.course_id %>" class="text-indigo-600 hover:underline"><%= assignment.course_subject %></a>
+          <% if (assignment.course_day) { %> · <%= days[assignment.course_day] %> <%= waktu(assignment.course_starts) %>–<%= waktu(assignment.course_ends) %><% } %>
+          <% if (assignment.course_room) { %> · <%= assignment.course_room %><% } %>
+        <% } else { %><%= assignment.subject %><% } %>
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <span class="text-xs px-2 py-1 rounded-full <%= s.badge %>"><%= s.label %></span>
+      <span class="text-xs px-2 py-1 rounded-full <%= p.badge %>"><%= p.label %></span>
+      <% if (assignment.due_at) { %>
+        <span class="text-xs px-2 py-1 rounded-full <%= dueBadge(assignment.due_at, assignment.status) %>">
+          <%= tanggal(assignment.due_at, { withDay: true }) %> <%= left ? '· ' + left : '' %>
+        </span>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-6">
+    <!-- Rincian tugas -->
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Rincian tugas</h2>
+      <% if (assignment.description) { %>
+        <p class="text-sm text-slate-700 whitespace-pre-line mb-4"><%= assignment.description %></p>
+      <% } else { %>
+        <p class="text-sm text-slate-500 mb-4">Tidak ada deskripsi. Tambahkan instruksi di form ubah di bawah.</p>
+      <% } %>
+
+      <dl class="grid sm:grid-cols-2 gap-3 text-sm">
+        <div><dt class="text-xs text-slate-500">Tenggat</dt><dd><%= assignment.due_at ? tanggal(assignment.due_at, { withDay: true }) + (assignment.due_time ? ' pukul ' + waktu(assignment.due_time) : '') : 'tanpa tenggat' %></dd></div>
+        <div><dt class="text-xs text-slate-500">Diberikan oleh</dt><dd><%= assignment.assigned_by || assignment.lecturer || '-' %></dd></div>
+        <div><dt class="text-xs text-slate-500">Bobot</dt><dd><%= assignment.weight ? assignment.weight : '-' %></dd></div>
+        <div><dt class="text-xs text-slate-500">Dikumpulkan</dt><dd><%= assignment.submitted_at ? tanggal(assignment.submitted_at) : 'belum' %></dd></div>
+        <div><dt class="text-xs text-slate-500">Nilai</dt><dd><%= assignment.score !== null && assignment.score !== undefined ? assignment.score + (assignment.score_max ? ' / ' + assignment.score_max : '') : '-' %></dd></div>
+        <div><dt class="text-xs text-slate-500">Tag</dt><dd><%= assignment.tags || '-' %></dd></div>
+      </dl>
+
+      <% if (assignment.link_url) { %>
+        <p class="mt-4 text-sm">
+          <a href="<%= assignment.link_url %>" target="_blank" rel="noopener" class="text-indigo-600 hover:underline">Buka lampiran / tautan tugas ↗</a>
+        </p>
+      <% } %>
+
+      <!-- Aksi status -->
+      <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-200">
+        <% Object.entries(statusMap).forEach(function (kv) { %>
+          <% if (kv[0] !== assignment.status) { %>
+            <form method="post" action="/kegiatan/tugas/<%= assignment.id %>/status">
+              <input type="hidden" name="status" value="<%= kv[0] %>" />
+              <button class="btn btn-sm">Tandai <%= kv[1].label.toLowerCase() %></button>
+            </form>
+          <% } %>
+        <% }) %>
+      </div>
+    </section>
+
+    <!-- Catatan tugas -->
+    <section class="card card-pad">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="card-title">Catatan tugas (<%= notes.length %>)</h2>
+        <span class="text-xs text-slate-500">Rixikan, ide, dan jawaban untuk tugas ini.</span>
+      </div>
+
+      <% if (!notes.length) { %>
+        <p class="text-sm text-slate-500">Belum ada catatan tugas. Rixikan yang ditulis di sini tidak tercampur dengan catatan kelas.</p>
+      <% } else { %>
+        <ul class="space-y-3">
+          <% notes.forEach(function (n) { %>
+            <li class="p-3 rounded-lg border border-slate-200">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-medium text-sm">
+                  <%= kapital(n.title) %>
+                  <% if (n.is_pinned) { %><span class="text-xs text-amber-700">· disematkan</span><% } %>
+                </p>
+                <span class="text-xs text-slate-500"><%= (noteKinds[n.kind] || n.kind) %> · <%= tanggal(n.created_at) %></span>
+              </div>
+              <% if (n.body) { %><p class="text-sm text-slate-600 whitespace-pre-line mt-1"><%= n.body %></p><% } %>
+              <% if (izin.tugasKelola) { %>
+                <details class="mt-2">
+                  <summary class="btn btn-sm btn-ghost">Ubah catatan</summary>
+                  <form method="post" action="/kegiatan/catatan-tugas/<%= n.id %>?assignment=<%= assignment.id %>" class="grid gap-2 mt-2 text-sm">
+                    <input name="title" value="<%= kapital(n.title) %>" required />
+                    <textarea name="body" rows="4"><%= n.body || '' %></textarea>
+                    <label class="block"><span class="text-xs text-slate-500">Jenis</span>
+                      <select name="kind" class="mt-1">
+                        <% Object.entries(noteKinds).forEach(function (kv) { %><option value="<%= kv[0] %>" <%= n.kind === kv[0] ? 'selected' : '' %>><%= kv[1] %></option><% }) %>
+                      </select></label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="is_pinned" <%= n.is_pinned ? 'checked' : '' %> /> <span class="text-xs">Sematkan di atas</span></label>
+                    <button class="btn btn-primary justify-self-start">Simpan</button>
+                  </form>
+                  <form method="post" action="/kegiatan/catatan-tugas/<%= n.id %>/hapus?assignment=<%= assignment.id %>" onsubmit="return confirm('Hapus catatan tugas ini?')" class="mt-2">
+                    <button class="btn btn-sm btn-ghost btn-danger">hapus catatan tugas</button>
+                  </form>
+                </details>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+
+      <% if (izin.tugasKelola) { %>
+        <details class="mt-4 border-t border-slate-200 pt-3" open>
+          <summary class="text-sm font-medium text-indigo-600">Tambah catatan tugas</summary>
+          <form method="post" action="/kegiatan/tugas/<%= assignment.id %>/catatan" class="grid gap-3 mt-3 text-sm">
+            <label class="block"><span class="text-xs text-slate-500">Judul</span><input name="title" placeholder="Rixikan TPS 3" required class="mt-1" /></label>
+            <label class="block"><span class="text-xs text-slate-500">Isi</span><textarea name="body" rows="4" class="mt-1"></textarea></label>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <label class="block"><span class="text-xs text-slate-500">Jenis</span>
+                <select name="kind" class="mt-1">
+                  <% Object.entries(noteKinds).forEach(function (kv) { %><option value="<%= kv[0] %>"><%= kv[1] %></option><% }) %>
+                </select></label>
+              <label class="flex items-end gap-2"><input type="checkbox" name="is_pinned" /> <span class="text-sm">Sematkan di atas</span></label>
+            </div>
+            <button class="btn btn-primary justify-self-start">Simpan catatan</button>
+          </form>
+        </details>
+      <% } %>
+    </section>
+  </div>
+
+  <!-- Ubah tugas -->
+  <% if (izin.tugasKelola) { %>
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Ubah tugas</h2>
+      <form method="post" action="/kegiatan/tugas/<%= assignment.id %>" class="grid gap-3 text-sm">
+        <label class="block"><span class="text-xs text-slate-500">Judul</span><input name="title" value="<%= assignment.title %>" required class="mt-1" /></label>
+        <label class="block"><span class="text-xs text-slate-500">Mata kuliah</span>
+          <select name="course_id" class="mt-1">
+            <option value="">Tanpa mata kuliah</option>
+            <% courses.forEach(function (c) { %>
+              <option value="<%= c.id %>" <%= c.id === assignment.course_id ? 'selected' : '' %>><%= kapital(c.subject) %></option>
+            <% }) %>
+          </select></label>
+        <label class="block"><span class="text-xs text-slate-500">Deskripsi</span><textarea name="description" rows="4" class="mt-1"><%= assignment.description || '' %></textarea></label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><span class="text-xs text-slate-500">Tenggat</span><input name="due_at" type="date" value="<%= assignment.due_at || '' %>" class="mt-1" /></label>
+          <label class="block"><span class="text-xs text-slate-500">Jam</span><input name="due_time" type="time" value="<%= waktu(assignment.due_time) %>" class="mt-1" /></label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><span class="text-xs text-slate-500">Status</span>
+            <select name="status" class="mt-1">
+              <% Object.entries(statusMap).forEach(function (kv) { %><option value="<%= kv[0] %>" <%= assignment.status === kv[0] ? 'selected' : '' %>><%= kv[1].label %></option><% }) %>
+            </select></label>
+          <label class="block"><span class="text-xs text-slate-500">Prioritas</span>
+            <select name="priority" class="mt-1">
+              <% Object.entries(priorityMap).forEach(function (kv) { %><option value="<%= kv[0] %>" <%= assignment.priority === kv[0] ? 'selected' : '' %>><%= kv[1].label %></option><% }) %>
+            </select></label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><span class="text-xs text-slate-500">Bobot</span><input name="weight" type="number" min="0" max="100" value="<%= assignment.weight %>" class="mt-1" /></label>
+          <label class="block"><span class="text-xs text-slate-500">Nilai</span><input name="score" value="<%= assignment.score === null || assignment.score === undefined ? '' : assignment.score %>" class="mt-1" /></label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block"><span class="text-xs text-slate-500">Nilai maksimum</span><input name="score_max" value="<%= assignment.score_max === null || assignment.score_max === undefined ? '' : assignment.score_max %>" class="mt-1" /></label>
+          <label class="block"><span class="text-xs text-slate-500">Tanggal kumpul</span><input name="submitted_at" type="date" value="<%= assignment.submitted_at || '' %>" class="mt-1" /></label>
+        </div>
+        <label class="block"><span class="text-xs text-slate-500">Diberikan oleh</span><input name="assigned_by" value="<%= assignment.assigned_by || '' %>" class="mt-1" /></label>
+        <label class="block"><span class="text-xs text-slate-500">Tautan</span><input name="link_url" type="url" value="<%= assignment.link_url || '' %>" class="mt-1" /></label>
+        <label class="block"><span class="text-xs text-slate-500">Tag</span><input name="tags" value="<%= assignment.tags || '' %>" class="mt-1" /></label>
+        <button class="btn btn-primary">Simpan perubahan</button>
+      </form>
+      <form method="post" action="/kegiatan/tugas/<%= assignment.id %>/hapus" onsubmit="return confirm('Hapus tugas ini beserta catatan tugasnya?')" class="mt-3">
+        <button class="btn btn-sm btn-danger">Hapus tugas</button>
+      </form>
+    </section>
+  <% } %>
+</div>
+
+<%- include('../partials/foot') %>

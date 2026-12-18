@@ -1,0 +1,187 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="page-title">Tugas &amp; Catatan Tugas</h1>
+    <p class="text-sm text-slate-500">
+      <%= summary.upcoming %> akan datang · <span class="text-rose-600"><%= summary.overdue %> lewat tenggat</span> ·
+      <%= summary.undated %> tanpa tenggat · <%= summary.done %> selesai
+    </p>
+  </div>
+  <% if (izin.tugasKelola) { %>
+    <a href="#form-tugas" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm">Tambah tugas</a>
+  <% } %>
+</div>
+
+<!-- Penyaring
+
+     Lebarnya dibatasi (max-w-4xl) dan tombol dipindah ke baris sendiri di
+     kanan. Sebelumnya form ini melebar mengikuti layar, jadi setiap kolom
+     jadi sangat lebar dan area isinya banyak yang kosong. -->
+<form method="get" action="/kegiatan/tugas" class="card card-pad max-w-4xl mb-6">
+  <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+    <label class="block"><span class="field-label">Mata kuliah</span>
+      <select name="matakuliah" class="mt-1">
+        <option value="">Semua</option>
+        <% courses.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= String(filters.courseId) === String(c.id) ? 'selected' : '' %>><%= kapital(c.subject) %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label class="block"><span class="field-label">Status</span>
+      <select name="status" class="mt-1">
+        <option value="">Semua</option>
+        <% Object.entries(statusMap).forEach(function (kv) { %>
+          <option value="<%= kv[0] %>" <%= filters.status === kv[0] ? 'selected' : '' %>><%= kv[1].label %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label class="block"><span class="field-label">Prioritas</span>
+      <select name="prioritas" class="mt-1">
+        <option value="">Semua</option>
+        <% Object.entries(priorityMap).forEach(function (kv) { %>
+          <option value="<%= kv[0] %>" <%= filters.priority === kv[0] ? 'selected' : '' %>><%= kv[1].label %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label class="block"><span class="field-label">Cari</span>
+      <input name="cari" value="<%= filters.search %>" placeholder="judul atau isi" class="mt-1" />
+    </label>
+    <div class="sm:col-span-2 lg:col-span-4 flex items-center gap-2 pt-1">
+      <button class="btn btn-primary">Terapkan</button>
+      <a href="/kegiatan/tugas" class="btn">Reset</a>
+    </div>
+  </div>
+</form>
+
+<%
+  /* Tugas terlambat yang masih bisa diubah status dari halaman daftar. */
+  function overduePreview() { return past.filter(function (a) { return a.status !== 'selesai'; }).slice(0, 2); }
+
+  /** Kartu satu tugas, dipakai di keempat kelompok. */
+  const card = function (a) {
+    const s = statusMap[a.status] || statusMap.belum;
+    const p = priorityMap[a.priority] || priorityMap.normal;
+    const left = countdown(a.due_at);
+    return `
+      <li class="py-3 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <a href="/kegiatan/tugas/${a.id}" class="font-medium hover:underline truncate block">${kapital(a.title)}</a>
+          <p class="text-xs text-slate-500 truncate">
+            ${a.course_subject || a.subject}${a.assigned_by ? ' · ' + a.assigned_by : ''}
+            ${a.note_count ? ' · ' + a.note_count + ' catatan tugas' : ''}
+            ${a.tags ? ' · ' + a.tags : ''}
+          </p>
+          ${a.description ? `<p class="text-xs text-slate-600 truncate mt-0.5">${ringkas(a.description, 120)}</p>` : ''}
+        </div>
+        <div class="text-right whitespace-nowrap">
+          <span class="text-xs px-2 py-0.5 rounded-full ${s.badge} block">${s.label}</span>
+          ${a.priority && a.priority !== 'normal' ? `<span class="text-xs px-2 py-0.5 rounded-full ${p.badge} block mt-1">${p.label}</span>` : ''}
+          ${a.due_at ? `<span class="text-xs px-2 py-0.5 rounded-full ${dueBadge(a.due_at, a.status)} block mt-1">${left || tanggal(a.due_at)}</span>` : ''}
+        </div>
+      </li>`;
+  };
+%>
+
+<% if (izin.tugasKelola) { %>
+  <section class="card card-pad max-w-4xl mb-6">
+    <div class="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
+      <h2 class="card-title">Aksi cepat status</h2>
+      <span class="text-xs text-slate-500">Satu klik mengubah status tanpa membuka detail.</span>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <% upcoming.slice(0, 4).concat(overduePreview()).forEach(function (a) { %>
+        <form method="post" action="/kegiatan/tugas/<%= a.id %>/status" class="inline">
+          <input type="hidden" name="back" value="/kegiatan/tugas" />
+          <input type="hidden" name="status" value="<%= a.status === 'dikerjakan' ? 'dikumpulkan' : 'dikerjakan' %>" />
+          <button class="btn btn-sm max-w-xs truncate">
+            <%= a.title.length > 28 ? a.title.slice(0, 28) + '…' : a.title %>
+            <span class="text-slate-400">→</span>
+            <%= a.status === 'dikerjakan' ? 'dikumpulkan' : 'dikerjakan' %>
+          </button>
+        </form>
+      <% }) %>
+      <% if (!upcoming.length && !past.length) { %>
+        <p class="text-sm text-slate-500">Belum ada tugas yang bisa diubah statusnya.</p>
+      <% } %>
+    </div>
+  </section>
+<% } %>
+
+
+<!-- Mendatang -->
+<section class="mb-6">
+  <h2 class="card-title mb-2">Mendatang (<%= upcoming.length %>)</h2>
+  <% if (!upcoming.length) { %>
+    <div class="empty">Tidak ada tugas dengan tenggat mendatang.</div
+  <% } else { %>
+    <ul class="divide-y bg-white border border-slate-200 rounded-xl px-4"><% upcoming.forEach(function (a) { %><%- card(a) %><% }) %></ul>
+  <% } %>
+</section>
+
+<!-- Terlambat -->
+<section class="mb-6">
+  <h2 class="card-title mb-2">Lewat tenggat &amp; belum selesai (<%= past.length %>)</h2>
+  <% if (!past.length) { %>
+    <div class="empty">Tidak ada tugas yang lewat.</div
+  <% } else { %>
+    <ul class="divide-y bg-white border border-rose-200 rounded-xl px-4"><% past.forEach(function (a) { %><%- card(a) %><% }) %></ul>
+  <% } %>
+</section>
+
+<div class="grid lg:grid-cols-2 gap-6">
+  <!-- Tanpa tenggat -->
+  <section>
+    <h2 class="card-title mb-2">Tanpa tenggat (<%= undated.length %>)</h2>
+    <% if (!undated.length) { %>
+      <div class="empty">Tidak ada tugas tanpa tenggat.</div>
+    <% } else { %>
+      <ul class="divide-y bg-white border border-slate-200 rounded-xl px-4"><% undated.forEach(function (a) { %><%- card(a) %><% }) %></ul>
+    <% } %>
+  </section>
+
+  <!-- Selesai -->
+  <section>
+    <h2 class="card-title mb-2">Sudah selesai (<%= done.length %>)</h2>
+    <% if (!done.length) { %>
+      <div class="empty">Belum ada tugas yang ditandai selesai.</div>
+    <% } else { %>
+      <ul class="divide-y bg-white border border-slate-200 rounded-xl px-4"><% done.forEach(function (a) { %><%- card(a) %><% }) %></ul>
+    <% } %>
+  </section>
+</div>
+
+<% if (izin.tugasKelola) { %>
+<section id="form-tugas" class="p-5 bg-white rounded-xl border border-slate-200 mt-6">
+  <h2 class="card-title mb-3">Tambah tugas</h2>
+  <form method="post" action="/kegiatan/tugas" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+    <label class="block lg:col-span-2"><span class="text-xs text-slate-500">Judul tugas</span><input name="title" required class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Mata kuliah</span>
+      <select name="course_id" class="mt-1">
+        <option value="">Tanpa mata kuliah</option>
+        <% courses.forEach(function (c) { %><option value="<%= c.id %>"><%= kapital(c.subject) %></option><% }) %>
+      </select>
+    </label>
+    <label class="block lg:col-span-3"><span class="text-xs text-slate-500">Deskripsi / instruksi</span><textarea name="description" rows="3" class="mt-1"></textarea></label>
+    <label class="block"><span class="text-xs text-slate-500">Tenggat</span><input name="due_at" type="date" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Jam batas</span><input name="due_time" type="time" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Prioritas</span>
+      <select name="priority" class="mt-1">
+        <% Object.entries(priorityMap).forEach(function (kv) { %><option value="<%= kv[0] %>"><%= kv[1].label %></option><% }) %>
+      </select>
+    </label>
+    <label class="block"><span class="text-xs text-slate-500">Status</span>
+      <select name="status" class="mt-1">
+        <% Object.entries(statusMap).forEach(function (kv) { %><option value="<%= kv[0] %>"><%= kv[1].label %></option><% }) %>
+      </select>
+    </label>
+    <label class="block"><span class="text-xs text-slate-500">Bobot nilai</span><input name="weight" type="number" min="0" max="100" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Diberikan oleh</span><input name="assigned_by" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Tautan (Google Drive, Classroom, dll)</span><input name="link_url" type="url" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Tag (pisahkan dengan koma)</span><input name="tags" placeholder="uts, kelompok" class="mt-1" /></label>
+    <button class="btn btn-primary">Tambah tugas</button>
+  </form>
+</section>
+<% } %>
+
+<%- include('../partials/foot') %>

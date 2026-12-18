@@ -1,0 +1,34 @@
+<script>
+  // Jendela dialog (native <dialog>): tombol pembuka, tombol penutup, klik area
+  // gelap, dan tombol Escape semuanya ditangani di satu tempat.
+  (function () {
+    document.querySelectorAll('[data-modal-open]').forEach(function (tombol) {
+      tombol.addEventListener('click', function () {
+        var dialog = document.getElementById(tombol.getAttribute('data-modal-open'));
+        if (!dialog) return;
+        dialog.showModal();
+        // Fokus ke kolom pertama supaya bisa langsung mengetik.
+        var pertama = dialog.querySelector('input, select, textarea');
+        if (pertama) pertama.focus();
+      });
+    });
+
+    document.querySelectorAll('[data-modal-close]').forEach(function (tombol) {
+      tombol.addEventListener('click', function () {
+        var dialog = tombol.closest('dialog');
+        if (dialog) dialog.close();
+      });
+    });
+
+    // Klik pada area gelap di luar kotak dialog akan menutupnya.
+    document.querySelectorAll('dialog.modal').forEach(function (dialog) {
+      dialog.addEventListener('click', function (event) {
+        if (event.target !== dialog) return;
+        const kotak = dialog.getBoundingClientRect();
+        const diLuar = event.clientX < kotak.left || event.clientX > kotak.right
+          || event.clientY < kotak.top || event.clientY > kotak.bottom;
+        if (diLuar) dialog.close();
+      });
+    });
+  })();
+</script>

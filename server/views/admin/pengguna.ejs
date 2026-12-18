@@ -1,0 +1,288 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <p class="page-eyebrow">Administrasi</p>
+    <h1 class="page-title">Akun Masuk</h1>
+    <p class="page-desc">
+      <%= users.length %> akun terdaftar. <strong>Peran</strong> menentukan tampilan dasar,
+      <strong>izin per akun</strong> menentukan tindakan yang boleh dilakukan.
+      Hanya <strong>Super Admin</strong> yang boleh menghapus akun beserta seluruh datanya.
+    </p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-primary" data-modal-open="modal-tambah">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Tambah akun
+    </button>
+  </div>
+</div>
+
+<!-- Daftar akun -->
+<section class="card card-pad">
+  <div class="card-head">
+    <div>
+      <h2 class="card-title">Daftar akun</h2>
+      <p class="card-sub">Klik salah satu akun untuk mengubah peran, izin, atau passwordnya.</p>
+    </div>
+  </div>
+
+  <% if (!users.length) { %>
+    <div class="empty">Belum ada akun. Klik "Tambah akun" untuk membuat akun pertama.</div>
+  <% } else { %>
+    <div class="space-y-2">
+      <% users.forEach(function (u) {
+        const preset = roles[u.role] || roles.anggota;
+        const jumlahIzin = Object.values(u.izin).filter(Boolean).length;
+        const jumlahSemua = Object.keys(u.izin).length;
+      %>
+        <details class="border border-slate-200 rounded-xl overflow-hidden bg-white">
+          <summary class="row-btn flex items-center gap-3">
+            <span class="avatar"><%= u.name.slice(0, 1).toUpperCase() %></span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-2 flex-wrap">
+                <span class="font-medium truncate"><%= u.name %></span>
+                <% if (!u.is_active) { %><span class="badge badge-rose">nonaktif</span><% } %>
+                <% if (owner && u.id === owner.id) { %><span class="badge badge-emerald">admin utama</span><% } %>
+                <% if (izin.superadmin) { %><span class="badge badge-rose">boleh hapus akun</span><% } %>
+              </span>
+              <span class="block text-xs text-slate-500 truncate">
+                <%= u.email || `@${u.username}` %> · <%= jumlahIzin %> dari <%= jumlahSemua %> izin
+                <%= u.last_login_at ? ' · masuk terakhir ' + tanggal(u.last_login_at) : ' · belum pernah masuk' %>
+              </span>
+            </span>
+            <span class="badge badge-<%= u.role === 'superadmin' ? 'rose' : u.role === 'admin' ? 'indigo' : u.role === 'bendahara' ? 'emerald' : 'slate' %>"><%= preset.label %></span>
+          </summary>
+
+          <form method="post" action="/pengguna/<%= u.id %>" class="px-5 pb-5 pt-4 border-t border-slate-100 space-y-5">
+            <div class="grid sm:grid-cols-2 gap-3 text-sm">
+              <label class="block"><span class="field-label">Nama<span><input name="name" value="<%= u.name %>" required /></span></label>
+              <label class="block"><span class="field-label">Username<span>
+                <input name="username" value="<%= u.username || '' %>" autocomplete="off" />
+                <span class="hint">Boleh dikosongkan bila email diisi.</span>
+              </span></label>
+              <label class="block"><span class="field-label">Email<span>
+                <input name="email" type="email" value="<%= u.email || '' %>" />
+                <span class="hint">Boleh dikosongkan bila username diisi.</span>
+              </span></label>
+              <label class="block"><span class="field-label">Peran<span>
+                <select name="role" class="mt-1">
+                  <% roleKeys.forEach(function (key) { %>
+                    <% /* Super admin hanya bisa dibuat oleh super admin lain. */ %>
+                    <% if (key !== 'superadmin' || izin.superadmin) { %>
+                      <option value="<%= key %>" <%= u.role === key ? 'selected' : '' %>><%= roles[key].label %></option>
+                    <% } %>
+                  <% }) %>
+                </select>
+              </span></label>
+              <label class="block"><span class="field-label">Password baru<span>
+                <input name="password" type="password" autocomplete="new-password" placeholder="Kosongkan bila tidak diubah" />
+                <span class="hint">Tanpa batas panjang atau karakter.</span>
+              </span></label>
+            </div>
+
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="is_active" value="1" <%= u.is_active ? 'checked' : '' %> />
+              <span>Akun aktif dan boleh masuk</span>
+            </label>
+
+            <div>
+              <p class="text-sm font-medium mb-1">Pembatasan akses</p>
+              <p class="hint mb-3">
+                Peran <strong><%= preset.label %></strong> memberi <%= jumlahIzin %> izin bawaan.
+                Kosongkan semua centang bila ingin memakai paket peran apa adanya.
+              </p>
+
+              <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
+                <span class="text-xs text-slate-400">Cari centang di bawah</span>
+                <div class="flex gap-2">
+                  <button type="button" class="btn btn-sm btn-ghost" data-pilih-semua>Pilih semua</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-kosongkan-semua>Kosongkan semua</button>
+                </div>
+              </div>
+
+              <div class="grid md:grid-cols-3 gap-3">
+                <% catalog.groups.forEach(function (group) { %>
+                  <fieldset class="border border-slate-200 rounded-lg p-3">
+                    <legend class="page-eyebrow px-1"><%= group.name %></legend>
+                    <% group.items.forEach(function (item) { %>
+                      <label class="flex items-start gap-2 text-sm py-1">
+                        <input type="checkbox" name="permissions" value="<%= item.key %>" <%= u.izin[item.key] ? 'checked' : '' %> class="mt-1" />
+                        <span>
+                          <span class="block"><%= item.label %></span>
+                          <span class="block text-xs text-slate-500"><%= item.hint %></span>
+                        </span>
+                      </label>
+                    <% }) %>
+                    <div class="flex gap-2 mt-2 pt-2 border-t border-slate-100">
+                      <button type="button" class="btn btn-sm btn-ghost" data-pilih-semua data-scope="fieldset">Semua</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-kosongkan-semua data-scope="fieldset">Kosong</button>
+                    </div>
+                  </fieldset>
+                <% }) %>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button class="btn btn-primary">Simpan perubahan</button>
+              <% /* Hanya super admin yang boleh menghapus akun — tombolnya juga hanya untuk
+       dia, supaya admin biasa tidak membuka jendela yang mentok di galat. */ %>
+              <% const bisaHapus = izin.superadmin; %>
+              <% if (bisaHapus) { %>
+                <button type="button" class="btn btn-danger" data-hapus-buka="hapus-<%= u.id %>">Hapus akun</button>
+              <% } %>
+            </div>
+          </form>
+
+          <% if (bisaHapus) { %>
+            <dialog class="modal" id="hapus-<%= u.id %>">
+              <form method="post" action="/pengguna/<%= u.id %>/hapus" class="contents">
+                <div class="modal-head">
+                  <div>
+                    <h2 class="card-title">Hapus akun <%= u.name %></h2>
+                    <p class="hint">Tindakan ini tidak bisa dibatalkan.</p>
+                  </div>
+                  <button type="button" class="modal-close" data-modal-close aria-label="Tutup">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </div>
+
+                <div class="modal-body space-y-4">
+                  <div class="p-3 rounded-lg bg-rose-50 text-rose-800 text-sm">
+                    <p class="font-semibold mb-1">Seluruh data milik akun ini akan ikut terhapus</p>
+                    <% if (owner && u.id === owner.id) { %>
+                      <p>Ini adalah <strong>akun admin utama</strong>, pemilik seluruh data kelas: jadwal,
+                       tugas, catatan, keuangan, anggota, galeri, dan tampilan kelas. Tidak ada yang tersisa.</p>
+                    <% } else { %>
+                      <p>Semua transaksi kas, tagihan iuran, anggota, tugas, catatan, dan galeri
+                       milik akun ini akan terhapus bersama.</p>
+                    <% } %>
+                  </div>
+
+                  <label class="block text-sm">
+                    <span class="field-label">
+                      Ketik <code class="px-1 rounded bg-slate-100"><%= u.username || u.email %></code> untuk mengonfirmasi
+                    </span>
+                    <input name="konfirmasi" required autocomplete="off" placeholder="<%= u.username || u.email %>" />
+                  </label>
+
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn" data-modal-close>Batal</button>
+                    <button class="btn btn-danger">Hapus akun dan datanya</button>
+                  </div>
+                </div>
+              </form>
+            </dialog>
+          <% } %>
+        </details>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<!-- Jendela tambah akun -->
+<dialog class="modal" id="modal-tambah">
+  <form method="post" action="/pengguna" class="contents">
+    <div class="modal-head">
+      <div>
+        <h2 class="card-title">Tambah akun</h2>
+        <p class="hint">Akun baru langsung bisa masuk memakai email atau username serta password yang diisi.</p>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body space-y-5">
+      <div class="grid sm:grid-cols-2 gap-3 text-sm">
+        <label class="block"><span class="field-label">Nama<span><input name="name" required /></span></label>
+        <label class="block"><span class="field-label">Username<span>
+          <input name="username" autocomplete="off" />
+          <span class="hint">Atau isi email saja. Salah satunya wajib ada.</span>
+        </span></label>
+        <label class="block"><span class="field-label">Email<span>
+          <input name="email" type="email" />
+          <span class="hint">Boleh dikosongkan bila username diisi.</span>
+        </span></label>
+        <label class="block"><span class="field-label">Password<span>
+          <input name="password" type="password" autocomplete="new-password" placeholder="password" />
+          <span class="hint">Tanpa batas panjang atau karakter. Kosongkan bila ingin memakai nilai bawaan.</span>
+        </span></label>
+        <label class="block"><span class="field-label">Peran<span>
+          <select name="role" class="mt-1">
+            <% /* Peran super admin hanya bisa dipilih oleh super admin lain. */ %>
+            <% roleKeys.forEach(function (key) { %><% if (key !== 'superadmin' || izin.superadmin) { %><option value="<%= key %>"><%= roles[key].label %></option><% } %><% }) %>
+          </select>
+          <span class="hint"><%= roles.anggota.description %></span>
+        </span></label>
+      </div>
+
+      <div>
+        <p class="text-sm font-medium mb-1">Pembatasan akses</p>
+        <p class="hint mb-3">Kosongkan semua bila ingin memakai paket bawaan peran yang dipilih.</p>
+
+        <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
+          <span class="text-xs text-slate-400">Cari centang di bawah</span>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-sm btn-ghost" data-pilih-semua>Pilih semua</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-kosongkan-semua>Kosongkan semua</button>
+          </div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-3">
+          <% catalog.groups.forEach(function (group) { %>
+            <fieldset class="border border-slate-200 rounded-lg p-3">
+              <legend class="page-eyebrow px-1"><%= group.name %></legend>
+              <% group.items.forEach(function (item) { %>
+                <label class="flex items-start gap-2 text-sm py-1">
+                  <input type="checkbox" name="permissions" value="<%= item.key %>" class="mt-1" />
+                  <span>
+                    <span class="block"><%= item.label %></span>
+                    <span class="block text-xs text-slate-500"><%= item.hint %></span>
+                  </span>
+                </label>
+              <% }) %>
+              <div class="flex gap-2 mt-2 pt-2 border-t border-slate-100">
+                <button type="button" class="btn btn-sm btn-ghost" data-pilih-semua data-scope="fieldset">Semua</button>
+                <button type="button" class="btn btn-sm btn-ghost" data-kosongkan-semua data-scope="fieldset">Kosong</button>
+              </div>
+            </fieldset>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn" data-modal-close>Batal</button>
+      <button class="btn btn-primary">Buat akun</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  // Shorcut daftar centang izin.
+  // Tanpa data-scope tombol berlaku untuk seluruh izin di form terdekatnya;
+  // dengan data-scope="fieldset" hanya untuk kelompok izin tempatnya berada.
+  document.querySelectorAll('[data-pilih-semua], [data-kosongkan-semua]').forEach(function (tombol) {
+    tombol.addEventListener('click', function () {
+      var form = tombol.closest('form');
+      if (!form) return;
+      var pilih = tombol.hasAttribute('data-pilih-semua');
+      var akar = tombol.getAttribute('data-scope') === 'fieldset' ? tombol.closest('fieldset') : form;
+      if (!akar) return;
+      akar.querySelectorAll('input[name="permissions"]').forEach(function (kotak) {
+        kotak.checked = pilih;
+      });
+    });
+  });
+  // Jendela konfirmasi hapus akun. Dibuka lewat tombol `data-hapus-buka` yang
+  // menunjuk id <dialog> tujuan, agar tidak perlu onclick di setiap baris.
+  document.querySelectorAll('[data-hapus-buka]').forEach(function (tombol) {
+    tombol.addEventListener('click', function () {
+      var dialog = document.getElementById(tombol.getAttribute('data-hapus-buka'));
+      if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+    });
+  });
+</script>
+
+<%- include('../partials/foot') %>

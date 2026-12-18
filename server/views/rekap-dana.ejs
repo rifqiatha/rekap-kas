@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Rekap <%= fund.name %></title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #1e293b; margin: 24px; font-size: 12px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    h2 { font-size: 14px; margin: 20px 0 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+    p { margin: 4px 0; }
+    .meta { color: #64748b; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .num { text-align: right; white-space: nowrap; }
+    .in { color: #047857; }
+    .out { color: #be123c; }
+    .summary { display: flex; gap: 12px; margin-top: 12px; }
+    .summary div { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+    .summary .label { font-size: 10px; text-transform: uppercase; color: #64748b; }
+    .summary .value { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .footer { margin-top: 24px; color: #64748b; font-size: 10px; }
+  </style>
+</head>
+<body>
+  <h1>REKAP DANA</h1>
+  <p><strong><%= fund.name %></strong></p>
+  <p class="meta"><%= owner.brand_title || 'Uang Kas Kelas' %> &middot; Update : <%= tanggalSlash(updatedAt) %></p>
+
+  <div class="summary">
+    <div>
+      <div class="label">Saldo</div>
+      <div class="value">Rp <%= saldo.toLocaleString('id-ID') %></div>
+    </div>
+    <div>
+      <div class="label">Total Masuk</div>
+      <div class="value in">Rp <%= totalMasuk.toLocaleString('id-ID') %></div>
+    </div>
+    <div>
+      <div class="label">Total Keluar</div>
+      <div class="value out">Rp <%= totalKeluar.toLocaleString('id-ID') %></div>
+    </div>
+  </div>
+
+  <h2>Mutasi</h2>
+  <% if (!rows.length) { %>
+    <p>Belum ada mutasi pada dana ini.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Keterangan</th>
+          <th class="num">Masuk</th>
+          <th class="num">Keluar</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <td><%= tanggalSlash(r.transacted_on) %></td>
+            <td><%= r.category_name || 'Umum' %><% if (r.note) { %> &mdash; <%= r.note %><% } %></td>
+            <td class="num in"><%= r.type === 'in' ? 'Rp ' + r.amount.toLocaleString('id-ID') : '' %></td>
+            <td class="num out"><%= r.type === 'out' ? 'Rp ' + r.amount.toLocaleString('id-ID') : '' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+
+  <h2>Setoran anggota</h2>
+  <% if (!daftarAnggota.length) { %>
+    <p>Belum ada anggota aktif.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th>Nama</th>
+          <th class="num">Total setoran</th>
+          <th>Status <%= periodeAkhir || 'periode terakhir' %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% daftarAnggota.forEach(function (a) { %>
+          <tr>
+            <td><%= kapital(a.name) %></td>
+            <td class="num">Rp <%= a.total.toLocaleString('id-ID') %></td>
+            <td>
+              <% if (!a.status) { %>
+                Belum ada tagihan
+              <% } else if (a.status === 'lunas') { %>
+                Lunas
+              <% } else { %>
+                Kurang Rp <%= Math.max(0, (a.target || 0) - (a.paid || 0)).toLocaleString('id-ID') %>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+
+  <p class="footer">Dokumen ini dibuat otomatis dari pencatatan dana aplikasi.</p>
+</body>
+</html>

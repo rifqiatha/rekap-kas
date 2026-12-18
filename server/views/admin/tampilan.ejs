@@ -1,0 +1,442 @@
+<%- include('../partials/head') %>
+
+<div class="page-header">
+  <p class="page-eyebrow">Administrasi</p>
+  <h1 class="page-title">Tampilan Kelas</h1>
+  <p class="page-desc">Nama kelas, logo, dan berkas pendukung yang muncul di seluruh halaman.</p>
+</div>
+
+<!-- Dua kolom: isian di kiri (2 dari 3 lebar), ringkasan di kanan. Kolom
+     kanan dibuat pendek dan ikut ketting, supaya tidak ada rongga kosong
+     besar di bawahnya saat kolom kiri masih panjang. -->
+<div class="grid lg:grid-cols-3 gap-6 items-start">
+  <div class="lg:col-span-2 space-y-6">
+    <!-- Nama kelas -->
+    <section class="card card-pad">
+      <h2 class="card-title mb-1">Nama &amp; kalimat singkat</h2>
+      <p class="card-sub mb-4">Dipakai di judul browser dan di bagian atas menu.</p>
+      <form method="post" action="/tampilan/teks" class="grid gap-3 text-sm">
+        <label class="block"><span class="field-label">Nama kelas<span><input name="brand_title" value="<%= owner && owner.brand_title ? owner.brand_title : '' %>" placeholder="Uang Kas Kelas" /></span></label>
+        <label class="block"><span class="field-label">Kalimat singkat<span><input name="brand_tagline" value="<%= owner && owner.brand_tagline ? owner.brand_tagline : '' %>" placeholder="Kegiatan &amp; kas kelas 3A" /></span></label>
+        <button class="btn btn-primary justify-self-start">Simpan nama</button>
+      </form>
+    </section>
+
+    <!-- Logo -->
+    <section class="card card-pad">
+      <h2 class="card-title mb-1">Logo kelas</h2>
+      <p class="card-sub mb-4">Muncul di menu kiri dan di pratinjau. Boleh gambar (png, jpg, webp, gif, avif, svg) maupun font (woff2, woff, ttf, otf), tanpa batas ukuran.</p>
+
+      <div class="flex items-center gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50 mb-4">
+        <% if (owner && owner.logo_path) { %>
+          <img src="/public/<%= owner.logo_path %>" alt="Logo kelas" class="w-14 h-14 object-contain" />
+        <% } else { %>
+          <span class="w-14 h-14 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl">K</span>
+        <% } %>
+        <div class="min-w-0">
+          <p class="text-sm font-medium truncate"><%= owner && owner.logo_path ? owner.logo_path.split('/').pop() : 'Belum ada logo' %></p>
+          <p class="text-xs text-slate-500">
+            <%= owner && owner.logo_path ? 'Ukuran ' + logoSize : 'Memakai huruf bawaan sampai ada logo.' %>
+          </p>
+        </div>
+      </div>
+
+      <form method="post" action="/tampilan/logo" class="space-y-3" data-upload-form>
+        <input type="hidden" name="logo_data" data-upload-input />
+        <input type="file" accept="<%= acceptedTypes %>" class="text-sm" data-upload-file />
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary">Unggah logo</button>
+          <% if (owner && owner.logo_path) { %>
+            <button type="submit" formaction="/tampilan/logo/hapus" class="btn btn-danger">Hapus logo</button>
+          <% } %>
+        </div>
+        <p class="text-xs text-slate-500" data-upload-info>Pilih berkas apa saja; ukuran bebas sampai <%= maxUploadMb %> MB.</p>
+      </form>
+
+      <!-- Besar logo -->
+      <form method="post" action="/tampilan/logo-ukuran" class="mt-5 pt-5 border-t border-slate-200">
+        <h3 class="font-medium text-sm mb-1">Besar logo di menu</h3>
+        <p class="text-xs text-slate-500 mb-4">
+          Geser untuk memperbesar atau mengecilkan logo yang muncul di menu kiri.
+          Sekarang: <strong data-logo-label><%= logoScaleLabel(owner) %></strong> (<span data-logo-value><%= logoScaleDefault %></span>%).
+        </p>
+
+        <div class="flex items-center gap-4">
+          <input type="range"
+                 name="logo_scale"
+                 min="<%= logoScale.min %>"
+                 max="<%= logoScale.max %>"
+                 step="<%= logoScale.step %>"
+                 value="<%= logoScaleDefault %>"
+                 data-logo-slider
+                 class="flex-1" />
+          <% if (owner && owner.logo_path) { %>
+            <img src="/public/<%= owner.logo_path %>" alt="" data-logo-preview
+                 style="width: <%= logoPixel(owner) %>px; height: <%= logoPixel(owner) %>px;"
+                 class="object-contain rounded-lg border border-slate-200 shrink-0" />
+          <% } else { %>
+            <span data-logo-preview
+                  style="width: <%= logoPixel(owner) %>px; height: <%= logoPixel(owner) %>px;"
+                  class="rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold border border-slate-200 shrink-0">K</span>
+          <% } %>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mt-4">
+          <button class="btn btn-primary">Simpan besar logo</button>
+          <button type="button" class="btn" data-logo-reset>Kembalikan sedang</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Gambar/video latar -->
+    <section class="card card-pad">
+      <h2 class="card-title mb-1">Latar beranda (gambar &amp; video)</h2>
+      <p class="card-sub mb-4">Boleh banyak berkas sekaligus. Semuanya diputar bergantian sebagai slideshow di beranda.</p>
+
+      <% const _heroHilang = heroMedia.filter(function (m) { return m.hilang; }).length; %>
+      <%/* Pratinjau efek memakai berkas pertama yang benar-benar ada, supaya
+           kotak pratinjau tidak menampilkan gambar rusak. */%>
+      <% const _heroPratinjau = heroMedia.find(function (m) { return !m.hilang; }) ?? null; %>
+      <% if (_heroHilang) { %>
+        <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 mb-4 text-sm text-amber-800">
+          <strong><%= _heroHilang %> latar tidak bisa ditampilkan</strong> karena berkasnya sudah tidak ada
+          (mis. ikut terhapus saat folder <code class="font-mono text-xs">public/uploads</code> dibersihkan).
+          Unggah ulang fotonya di bawah, lalu hapus baris lamanya lewat tombol &times;.
+        </div>
+      <% } %>
+
+      <% if (heroMedia.length) { %>
+        <%/* Jumlah latar yang ganjil: kartu terakhir melebar penuh supaya
+             baris terakhir tidak setengah kosong. */%>
+        <div class="grid sm:grid-cols-2 gap-3 mb-4">
+          <% heroMedia.forEach(function (m, i) { %>
+            <div class="flex items-center gap-3 p-3 rounded-xl border <%= m.hilang ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50' %><%= (i === heroMedia.length - 1 && heroMedia.length % 2 === 1) ? ' sm:col-span-2' : '' %>">
+              <% if (m.hilang) { %>
+                <span class="w-14 h-10 rounded-lg shrink-0 grid place-items-center bg-amber-100 text-amber-700" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 9v4m0 3.5h.01M10.3 3.9 2.6 17.4A2 2 0 0 0 4.3 20.4h15.4a2 2 0 0 0 1.7-3l-7.7-13.5a2 2 0 0 0-3.4 0Z"/></svg>
+                </span>
+              <% } else if (m.kind === 'video') { %>
+                <video src="/public/<%= m.file_path %>" class="w-14 h-10 object-cover rounded-lg shrink-0" muted loop playsinline></video>
+              <% } else { %>
+                <img src="/public/<%= m.file_path %>" alt="" class="w-14 h-10 object-cover rounded-lg shrink-0" />
+              <% } %>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium truncate"><%= m.file_path.split('/').pop() %></p>
+                <p class="text-xs text-slate-500">
+                  <% if (m.hilang) { %>
+                    <span class="badge badge-amber">Berkas hilang</span>
+                  <% } else { %>
+                    <%= m.kind === 'video' ? 'Video' : 'Gambar' %> &middot; <%= m.ukuran %>
+                    <% if (i === 0) { %><span class="badge badge-emerald">Latar utama</span><% } %>
+                  <% } %>
+                </p>
+              </div>
+              <% if (m.id) { %>
+                <form method="post" action="/tampilan/hero/<%= m.id %>/hapus" class="shrink-0" onsubmit="return confirm('Hapus latar ini?')">
+                  <button class="w-7 h-7 rounded-full bg-rose-600 text-white flex items-center justify-center hover:bg-rose-700" aria-label="Hapus">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                  </button>
+                </form>
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+
+      <form method="post" action="/tampilan/hero" class="space-y-3" data-multi-upload-form data-max-files="12" data-max-mb="<%= maxUploadMb %>">
+        <div data-multi-targets class="space-y-2"></div>
+        <input type="file" accept="<%= heroAcceptedTypes %>" multiple class="text-sm" data-multi-file />
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary" data-multi-submit disabled>Pilih berkas dulu</button>
+          <% if (heroMedia.length || adaHeroLama) { %>
+            <button type="submit" formaction="/tampilan/hero/hapus" class="btn btn-danger" onclick="return confirm('Hapus semua latar beranda?')">Hapus semua</button>
+          <% } %>
+        </div>
+        <p class="text-xs text-slate-500" data-multi-info>Maksimal 12 latar, ukuran bebas sampai <%= maxUploadMb %> MB per berkas.</p>
+      </form>
+
+      <!-- Efek blur & redup, terpisah per mode -->
+      <form method="post" action="/tampilan/hero-efek" class="mt-5 pt-5 border-t border-slate-200">
+        <h3 class="font-medium text-sm mb-1">Efek latar di beranda</h3>
+        <p class="text-xs text-slate-500 mb-4">
+          Atur seberapa jauh foto latar diburamkan dan diredupkan supaya teks
+          di atasnya tetap mudah dibaca. Pratinjau di bawah berubah langsung
+          saat slider digeser — tidak perlu menyimpan dulu.
+        </p>
+
+        <!-- Pratinjau: satu kotak per mode, memakai foto latar pertama. -->
+        <div class="grid sm:grid-cols-2 gap-4 mb-5">
+          <% ['dark', 'light'].forEach(function (mode) { %>
+            <figure class="rounded-xl border border-slate-200 overflow-hidden" data-pratinjau="<%= mode %>">
+              <div class="relative h-32" data-pratinjau-stage>
+                <% if (_heroPratinjau) { %>
+                  <img src="/public/<%= _heroPratinjau.file_path %>" alt="" class="absolute inset-0 w-full h-full object-cover scale-105"
+                       data-pratinjau-media
+                       style="filter: blur(<%= heroEfek.blur[mode] %>px) saturate(120%); opacity: <%= heroEfek.fade[mode] / 100 %>;" />
+                <% } %>
+                <div class="absolute inset-0 grid place-items-center px-4 text-center"
+                     data-pratinjau-tint
+                     style="background: <%= mode === 'dark' ? 'linear-gradient(90deg, rgba(2,6,23,.95), rgba(2,6,23,.6))' : 'linear-gradient(90deg, rgba(248,250,252,.95), rgba(248,250,252,.6))' %>;">
+                  <span class="text-lg font-bold" style="color: <%= mode === 'dark' ? '#f8fafc' : '#0f172a' %>;">Kegiatan Kelas</span>
+                </div>
+              </div>
+              <figcaption class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Mode <%= mode === 'dark' ? 'Gelap' : 'Terang' %>
+              </figcaption>
+            </figure>
+          <% }) %>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-5">
+          <% ['dark', 'light'].forEach(function (mode) { %>
+            <fieldset class="rounded-xl border border-slate-200 p-4">
+              <legend class="px-2 text-xs font-semibold uppercase tracking-wide <%= mode === 'dark' ? 'text-slate-700' : 'text-slate-500' %>">
+                Mode <%= mode === 'dark' ? 'Gelap' : 'Terang' %>
+              </legend>
+
+              <div class="mb-4">
+                <label class="block text-sm mb-1" for="blur_<%= mode %>">
+                  Blur
+                  <strong class="ml-1" data-efek-label="blur-<%= mode %>"><%= heroEfek.blur[mode] %> px</strong>
+                </label>
+                <input type="range" id="blur_<%= mode %>" name="hero_blur_<%= mode %>"
+                       min="<%= heroEfekBatas.blur.min %>" max="<%= heroEfekBatas.blur.max %>"
+                       step="<%= heroEfekBatas.blur.step %>" value="<%= heroEfek.blur[mode] %>"
+                       data-efek="blur-<%= mode %>" data-satuan="px" />
+                <p class="text-xs text-slate-500 mt-1">0 = tanpa blur, makin besar makin lembut.</p>
+              </div>
+
+              <div>
+                <label class="block text-sm mb-1" for="fade_<%= mode %>">
+                  Redup
+                  <strong class="ml-1" data-efek-label="fade-<%= mode %>"><%= heroEfek.fade[mode] %>%</strong>
+                </label>
+                <input type="range" id="fade_<%= mode %>" name="hero_fade_<%= mode %>"
+                       min="<%= heroEfekBatas.fade.min %>" max="<%= heroEfekBatas.fade.max %>"
+                       step="<%= heroEfekBatas.fade.step %>" value="<%= heroEfek.fade[mode] %>"
+                       data-efek="fade-<%= mode %>" data-satuan="%" />
+                <p class="text-xs text-slate-500 mt-1">
+                  0% = foto penuh, 100% = foto tak terlihat. Kalau 0%, blur tidak
+                  akan terlihat sama sekali.
+                </p>
+              </div>
+            </fieldset>
+          <% }) %>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mt-4">
+          <button class="btn btn-primary">Simpan efek latar</button>
+          <a href="/" target="_blank" rel="noopener" class="btn">Lihat beranda</a>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Kolom kanan: pratinjau + ringkasan berkas -->
+  <div class="space-y-6 sticky-top">
+  <section class="card card-pad">
+    <h2 class="card-title mb-3">Pratinjau</h2>
+    <div class="rounded-xl border border-slate-200 overflow-hidden">
+      <div class="flex items-center gap-3 p-4 border-b border-slate-200">
+        <% if (owner && owner.logo_path) { %>
+          <img src="/public/<%= owner.logo_path %>" alt="" class="w-10 h-10 object-contain" />
+        <% } else { %>
+          <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold">K</span>
+        <% } %>
+        <div class="min-w-0">
+          <p class="font-semibold truncate"><%= (owner && owner.brand_title) || 'Uang Kas Kelas' %></p>
+          <p class="text-xs text-slate-500 truncate"><%= (owner && owner.brand_tagline) || 'Kegiatan & kas kelas' %></p>
+        </div>
+      </div>
+      <nav class="p-3 space-y-1 text-sm">
+        <a href="/kegiatan" class="block px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 font-medium">Ringkasan</a>
+        <a href="/kegiatan/jadwal" class="block px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Jadwal matakuliah</a>
+        <a href="/kegiatan/tugas" class="block px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Tugas &amp; catatan tugas</a>
+        <a href="/keuangan" class="block px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Ringkasan kas</a>
+      </nav>
+    </div>
+    </section>
+
+  <!-- Ringkasan berkas: mengisi kolom kanan dan memberi gambaran singkat
+       kalau ada yang perlu dibereskan (mis. latar yang berkasnya hilang). -->
+  <section class="card card-pad">
+    <h2 class="card-title mb-3">Ringkasan berkas</h2>
+    <ul class="space-y-2 text-sm">
+      <li class="flex items-center justify-between gap-3">
+        <span class="text-slate-600">Logo kelas</span>
+        <% if (owner && owner.logo_path) { %>
+          <span class="font-medium"><%= logoSize %></span>
+        <% } else { %>
+          <span class="badge badge-amber">Belum ada</span>
+        <% } %>
+      </li>
+      <li class="flex items-center justify-between gap-3">
+        <span class="text-slate-600">Latar beranda</span>
+        <% if (!heroMedia.length) { %>
+          <span class="badge badge-amber">Belum ada</span>
+        <% } else if (_heroHilang) { %>
+          <span class="badge badge-amber"><%= heroMedia.length - _heroHilang %> dari <%= heroMedia.length %></span>
+        <% } else { %>
+          <span class="badge badge-emerald"><%= heroMedia.length %> aktif</span>
+        <% } %>
+      </li>
+      <% if (_heroHilang) { %>
+        <li class="flex items-center justify-between gap-3">
+          <span class="text-slate-600">Latar bermasalah</span>
+          <span class="badge badge-amber"><%= _heroHilang %> berkas hilang</span>
+        </li>
+      <% } %>
+    </ul>
+    <p class="text-xs text-slate-500 mt-3">
+      Berkas disimpan di <code>/public/uploads</code>. Berkas SVG dan font
+      disajikan dengan pembatasan skrip demi keamanan.
+    </p>
+  </section>
+  </div>
+</div>
+
+<script>
+  // Form unggah berkas: dibaca di browser lalu dikirim sebagai data URL, jadi
+  // server tidak perlu pustaka multipart. Ukuran tidak dibatasi di sini.
+  function humanUkuran(byte) {
+    if (byte < 1024) return byte + ' B';
+    if (byte < 1048576) return Math.round(byte / 1024) + ' KB';
+    return (byte / 1048576).toFixed(1) + ' MB';
+  }
+
+  document.querySelectorAll('[data-upload-form]').forEach(function (form) {
+    var file = form.querySelector('[data-upload-file]');
+    var target = form.querySelector('[data-upload-input]');
+    var info = form.querySelector('[data-upload-info]');
+    if (!file || !target) return;
+
+    file.addEventListener('change', function () {
+      var berkas = file.files && file.files[0];
+      if (!berkas) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        target.value = reader.result;
+        info.textContent = 'Siap diunggah: ' + berkas.name + ' (' + humanUkuran(berkas.size) + ').';
+      };
+      reader.readAsDataURL(berkas);
+    });
+  });
+
+  // Unggah banyak berkas sekaligus (latar beranda).
+  // Setiap berkas dibaca jadi data URL lalu ditaruh pada input tersembunyi
+  // bernama hero_data. Formulir boleh punya banyak input dengan nama sama;
+  // sisi server mengumpulkan semuanya menjadi satu daftar.
+  document.querySelectorAll('[data-multi-upload-form]').forEach(function (form) {
+    var file = form.querySelector('[data-multi-file]');
+    var targets = form.querySelector('[data-multi-targets]');
+    var info = form.querySelector('[data-multi-info]');
+    var submit = form.querySelector('[data-multi-submit]');
+    if (!file || !targets || !submit) return;
+
+    var maks = Number(form.dataset.maxFiles) || 12;
+    var maksMb = Number(form.dataset.maxMb) || 32;
+    var FILENAME = 'hero_data';
+
+    targets.innerHTML = '';
+    submit.disabled = true;
+    if (info) info.textContent = 'Pilih satu atau beberapa berkas sekaligus; maksimal ' + maks + ' latar, ukuran bebas sampai ' + maksMb + ' MB per berkas.';
+
+    file.addEventListener('change', function () {
+      var pilihan = Array.prototype.slice.call(file.files || []);
+      // Pilihan lama dibuang supaya tidak ada data URL lama yang ikut terkirim
+      // ketika berkas diganti beberapa kali.
+      pilihan = pilihan.slice(0, maks);
+      targets.innerHTML = '';
+
+      pilihan.forEach(function (berkas) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = FILENAME;
+        var chip = document.createElement('span');
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:.375rem;margin:.125rem .25rem .125rem 0;padding:.25rem .625rem;border:1px solid #cbd5e1;border-radius:.5rem;font-size:.75rem;background:#f8fafc';
+        chip.textContent = berkas.name + ' (' + humanUkuran(berkas.size) + ')';
+        var reader = new FileReader();
+        reader.onload = function () {
+          input.value = reader.result;
+          targets.appendChild(input);
+          targets.appendChild(chip);
+          submit.disabled = false;
+          submit.textContent = 'Unggah ' + pilihan.length + ' latar';
+          if (info) info.textContent = 'Siap diunggah ' + pilihan.length + ' berkas. Pilih lagi untuk mengganti pilihan.';
+        };
+        reader.readAsDataURL(berkas);
+      });
+
+      if (!pilihan.length) {
+        submit.disabled = true;
+        submit.textContent = 'Pilih berkas dulu';
+      }
+    });
+  });
+
+  // Slider efek latar: label angka ikut berubah dan kotak pratinjau langsung
+  // diperbarui. Tanpa pratinjau, menggeser blur saat Redup = 0% terlihat
+  // seperti tidak berefek karena fotonya memang tidak terlihat.
+  document.querySelectorAll('[data-efek]').forEach(function (slider) {
+    var parts = slider.dataset.efek.split('-');   // ["blur"|"fade", "dark"|"light"]
+    var mode = parts[1];
+    var label = document.querySelector('[data-efek-label="' + slider.dataset.efek + '"]');
+    var media = document.querySelector('[data-pratinjau="' + mode + '"] [data-pratinjau-media]');
+
+    function terapkan() {
+      var blur = Number(document.getElementById('blur_' + mode)?.value || 0);
+      var fade = Number(document.getElementById('fade_' + mode)?.value || 0);
+
+      if (label) label.textContent = slider.value + (slider.dataset.satuan || '');
+      if (media) {
+        media.style.filter = 'blur(' + blur + 'px) saturate(120%)';
+        media.style.opacity = String(fade / 100);
+      }
+    }
+
+    slider.addEventListener('input', terapkan);
+    // Slider lain di mode yang sama ikut_updates pratinjau yang sama.
+    ['blur_' + mode, 'fade_' + mode].forEach(function (id) {
+      var lain = document.getElementById(id);
+      if (lain) lain.addEventListener('input', terapkan);
+    });
+    terapkan();
+  });
+
+  // Slider besar logo: pratinjau berubah seketika sebelum disimpan.
+  (function () {
+    var slider = document.querySelector('[data-logo-slider]');
+    var preview = document.querySelector('[data-logo-preview]');
+    var nilai = document.querySelector('[data-logo-value]');
+    var label = document.querySelector('[data-logo-label]');
+    if (!slider || !preview) return;
+
+    var dasar = 36;
+    var labelUntuk = function (persen) {
+      if (persen <= 70) return 'Kecil';
+      if (persen <= 110) return 'Sedang';
+      if (persen <= 150) return 'Besar';
+      return 'Sangat besar';
+    };
+
+    var terapkan = function () {
+      var persen = Number(slider.value);
+      var px = Math.round((dasar * persen) / 100);
+      preview.style.width = px + 'px';
+      preview.style.height = px + 'px';
+      if (nilai) nilai.textContent = persen;
+      if (label) label.textContent = labelUntuk(persen);
+    };
+
+    slider.addEventListener('input', terapkan);
+    var reset = document.querySelector('[data-logo-reset]');
+    if (reset) {
+      reset.addEventListener('click', function () {
+        slider.value = 100;
+        terapkan();
+      });
+    }
+  })();
+</script>
+
+<%- include('../partials/foot') %>

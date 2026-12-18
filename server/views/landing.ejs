@@ -1,0 +1,26 @@
+<%- include('partials/lp-head') %>
+<%- include('partials/lp-header') %>
+
+  <!-- Beranda hanya berisi hero. Bagian pintasan ("Menu Utama") sengaja
+     dihapus: semua halaman itu sudah tercakup menu di header (Home,
+     Berita, Kegiatan Kelas, Rekap Kas, Galeri) plus tombol di hero,
+     jadi mengulangnya lagi di bawah hanya menambah yang harus digulir. -->
+<main>
+    <!-- ============ Hero: satu layar penuh ============ -->
+    <section class="lp-shell lp-hero">
+      <h1 class="lp-hero__title"><%= KELAS.nama %></h1>
+      <p class="lp-hero__sub">
+        Satu tempat untuk mencatat iuran, pengeluaran, jadwal, tugas, dan kenangan bersama kelas.
+      </p>
+      <div class="lp-hero__actions">
+        <% if (user) { %>
+          <a href="/kegiatan" class="lp-btn lp-btn--primary lp-btn--lg">Buka Menu Kelas</a>
+        <% } else { %>
+          <a href="/rekap-keuangan" class="lp-btn lp-btn--primary lp-btn--lg">Lihat Rekap</a>
+          <a href="/berita" class="lp-btn lp-btn--ghost lp-btn--lg">Baca Berita</a>
+        <% } %>
+      </div>
+    </section>
+  </main>
+
+<%- include('partials/lp-foot') %>

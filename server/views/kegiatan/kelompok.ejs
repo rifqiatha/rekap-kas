@@ -1,0 +1,106 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="page-title">Kelompok Kelas</h1>
+    <p class="page-desc">Kelompok kerja per mata kuliah, dikelola terpisah lalu diikat ke mata kuliah pilihannya.</p>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-6">
+    <section class="card card-pad">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="card-title">Daftar kelompok (<%= groups.length %>)</h2>
+        <% if (selectedCourse) { %>
+          <a href="/kegiatan/kelompok" class="text-sm text-indigo-600 hover:underline">Semua mata kuliah</a>
+        <% } %>
+      </div>
+      <% if (!groups.length) { %>
+        <p class="text-sm text-slate-500">Belum ada kelompok.</p>
+      <% } else { %>
+        <ul class="space-y-3">
+          <% groups.forEach(function (g) { %>
+            <li class="p-3 rounded-lg border border-slate-200">
+              <p class="font-medium text-sm">
+                Kelompok <%= g.group_number %><% if (g.title) { %> — <%= kapital(g.title) %><% } %>
+                <span class="text-xs text-slate-500">· <%= g.course_subject || 'Tanpa mata kuliah' %><% if (g.leader_name) { %> · Ketua: <%= g.leader_name %><% } %></span>
+              </p>
+              <p class="text-xs text-slate-500"><%= g.member_names.length ? g.member_names.join(', ') : 'Tanpa anggota' %></p>
+              <% if (g.note) { %><p class="text-sm text-slate-600 whitespace-pre-line mt-1"><%= g.note %></p><% } %>
+              <% if (izin.tugasKelola) { %>
+                <form method="post" action="/kegiatan/kelompok/<%= g.id %>/hapus" onsubmit="return confirm('Hapus kelompok ini?')" class="mt-2">
+                  <button class="btn btn-sm btn-ghost btn-danger">Hapus</button>
+                </form>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+
+  <div class="space-y-6">
+    <% if (izin.tugasKelola) { %>
+      <section class="card card-pad">
+        <h2 class="card-title mb-3">Tambah kelompok</h2>
+        <form method="post" action="/kegiatan/kelompok" class="space-y-3 text-sm">
+          <label class="block">
+            <span class="field-label">Mata kuliah (bisa pilih beberapa)</span>
+            <select name="course_id" multiple size="6" required>
+              <!-- Tahan Ctrl/Shift (atau sentuh beberapa opsi di ponsel) untuk memilih banyak. -->
+              <% courses.forEach(function (c) { %>
+                <option value="<%= c.id %>" <%= selectedCourse === c.id ? 'selected' : '' %>><%= kapital(c.subject) %></option>
+              <% }) %>
+            </select>
+          </label>
+          <select name="course_ids" multiple style="display:none" aria-hidden="true" tabindex="-1">
+            <% courses.forEach(function (c) { %><option value="<%= c.id %>"><%= kapital(c.subject) %></option><% }) %>
+          </select>
+          <label class="block">
+            <span class="field-label">Ketua kelompok (opsional)</span>
+            <select name="leader_id">
+              <option value="">Tanpa ketua</option>
+              <% members.forEach(function (m) { %>
+                <option value="<%= m.id %>"><%= m.name %></option>
+              <% }) %>
+            </select>
+          </label>
+          <label class="block">
+            <span class="field-label">Nomor kelompok</span>
+            <input name="group_number" type="number" min="1" value="<%= groups.length + 1 %>" required />
+          </label>
+          <label class="block">
+            <span class="field-label">Nama/judul kelompok (opsional)</span>
+            <input name="title" />
+          </label>
+          <label class="block">
+            <span class="field-label">Anggota</span>
+            <select name="member_ids" multiple size="8">
+              <% members.forEach(function (m) { %>
+                <option value="<%= m.id %>"><%= m.name %></option>
+              <% }) %>
+            </select>
+          </label>
+          <label class="block">
+            <span class="field-label">Catatan</span>
+            <textarea name="note" rows="3"></textarea>
+          </label>
+          <select name="ketua_id" style="display:none" aria-hidden="true" tabindex="-1">
+            <option value="">Tanpa ketua</option>
+            <% members.forEach(function (m) { %>
+              <option value="<%= m.id %>"><%= m.name %></option>
+            <% }) %>
+          </select>
+          <button class="btn btn-primary w-full">Simpan kelompok</button>
+        </form>
+      </section>
+    <% } else { %>
+      <section class="card card-pad">
+        <p class="text-sm text-slate-600">Anda hanya bisa melihat kelompok.</p>
+      </section>
+    <% } %>
+  </div>
+</div>
+
+<%- include('../partials/foot') %>

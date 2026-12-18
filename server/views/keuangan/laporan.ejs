@@ -1,0 +1,178 @@
+<%- include('../partials/head') %>
+
+<div class="mb-6">
+  <p class="text-xs uppercase tracking-wide text-slate-400">Keuangan</p>
+  <h1 class="page-title">Laporan Keuangan Bulanan</h1>
+  <p class="text-sm text-slate-500"><%= periodLabel %> · saldo bulan ini <%= rupiah(totals.saldo) %></p>
+</div>
+
+<div class="flex flex-wrap gap-2 items-center mb-6">
+  <a href="/keuangan/laporan?periode=<%= prevPeriod %>" class="btn btn-sm">← <%= periode(prevPeriod) %></a>
+  <form method="get" action="/keuangan/laporan">
+    <select name="periode" onchange="this.form.submit()" class="text-sm">
+      <% periodOptions.forEach(function (o) { %>
+        <option value="<%= o.value %>" <%= o.value === period ? 'selected' : '' %>><%= o.label %></option>
+      <% }) %>
+    </select>
+  </form>
+  <a href="/keuangan/laporan?periode=<%= nextPeriod %>" class="btn btn-sm"><%= periode(nextPeriod) %> →</a>
+  <a href="/keuangan/iuran/export.csv?periode=<%= period %>" class="btn btn-sm ml-auto">Unduh rekap CSV</a>
+</div>
+
+<!-- Ringkasan -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card card-pad">
+    <p class="kpi-label">Debit (masuk)</p>
+    <p class="kpi-value text-emerald-700"><%= rupiah(totals.masuk) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Kredit (keluar)</p>
+    <p class="kpi-value text-rose-700"><%= rupiah(totals.keluar) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Arus bersih</p>
+    <p class="kpi-value <%= totals.saldo >= 0 ? '' : 'text-rose-700' %>"><%= rupiah(totals.saldo) %></p>
+    <p class="kpi-note"><%= totals.jumlah %> transaksi</p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Anggaran terpakai</p>
+    <p class="kpi-value"><%= budgetTotals.planned ? Math.round((budgetTotals.used / budgetTotals.planned) * 100) + '%' : '-' %></p>
+    <p class="kpi-note"><%= rupiah(budgetTotals.used) %> dari <%= rupiah(budgetTotals.planned) %></p>
+  </div>
+</div>
+
+<!-- Grafik harian -->
+<section class="card card-pad mb-6">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="card-title">Arus kas harian</h2>
+    <div class="flex items-center gap-3 text-xs text-slate-500">
+      <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> debit</span>
+      <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> kredit</span>
+    </div>
+  </div>
+  <%
+    const adaTransaksi = daily.some(function (d) { return d.masuk > 0 || d.keluar > 0; });
+    const puncak = Math.max(1, ...daily.map(function (d) { return Math.max(d.masuk, d.keluar); }));
+  %>
+  <% if (!adaTransaksi) { %>
+    <p class="text-sm text-slate-500 py-8 text-center">Tidak ada transaksi pada <%= periodLabel %>.</p>
+  <% } else { %>
+    <div class="overflow-x-auto">
+      <div class="flex items-stretch gap-1" style="min-width: <%= daily.length * 18 %>px">
+        <% daily.forEach(function (d) { %>
+          <div class="flex-1 min-w-[18px] flex flex-col items-center gap-1"
+               title="<%= tanggal(d.date, { withDay: true }) %> — debit <%= rupiah(d.masuk) %>, kredit <%= rupiah(d.keluar) %>">
+            <div class="w-full flex flex-col justify-end gap-px" style="height: 8rem">
+              <% if (d.masuk > 0) { %>
+                <div class="w-full bg-emerald-500 rounded-t" style="height: <%= Math.max(2, Math.round((d.masuk / puncak) * 100)) %>%"></div>
+              <% } %>
+              <% if (d.keluar > 0) { %>
+                <div class="w-full bg-rose-500 <%= d.masuk > 0 ? '' : 'rounded-t' %>" style="height: <%= Math.max(2, Math.round((d.keluar / puncak) * 100)) %>%"></div>
+              <% } %>
+              <% if (d.masuk === 0 && d.keluar === 0) { %>
+                <div class="w-full h-px bg-slate-200"></div>
+              <% } %>
+            </div>
+            <span class="text-[10px] text-slate-400"><%= d.day %></span>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  <% } %>
+</section>
+
+<div class="grid lg:grid-cols-2 gap-6">
+  <!-- Rincian per kategori -->
+  <section class="card card-pad">
+    <h2 class="card-title mb-3">Rincian per kategori</h2>
+    <div class="mb-4">
+      <p class="text-xs uppercase tracking-wide text-slate-500 mb-2">Debit — pemasukan</p>
+      <% if (!income.length) { %><p class="text-sm text-slate-500">Tidak ada.</p><% } else { %>
+        <ul class="space-y-1.5">
+          <% income.forEach(function (c) { %>
+            <li class="flex justify-between text-sm">
+              <span class="truncate"><%= c.label %> <span class="text-xs text-slate-400"><%= c.jumlah %>×</span></span>
+              <span class="text-emerald-700 whitespace-nowrap"><%= rupiah(c.total) %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+    <div class="pt-3 border-t border-slate-100">
+      <p class="text-xs uppercase tracking-wide text-slate-500 mb-2">Kredit — pengeluaran</p>
+      <% if (!expense.length) { %><p class="text-sm text-slate-500">Tidak ada.</p><% } else { %>
+        <ul class="space-y-1.5">
+          <% expense.forEach(function (c) { %>
+            <li class="flex justify-between text-sm">
+              <span class="truncate"><%= c.label %> <span class="text-xs text-slate-400"><%= c.jumlah %>×</span></span>
+              <span class="text-rose-700 whitespace-nowrap"><%= rupiah(c.total) %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- Kontribusi iuran -->
+  <section class="card card-pad">
+    <h2 class="card-title mb-3">Iuran masuk per anggota</h2>
+    <% if (!contributions.length) { %>
+      <p class="text-sm text-slate-500">Tidak ada pembayaran iuran pada <%= periodLabel %>.</p>
+    <% } else { %>
+      <%
+        const tertinggi = Math.max(1, contributions[0].total);
+        contributions.forEach(function (c) { %>
+          <div class="mb-2">
+            <div class="flex justify-between text-sm">
+              <span class="truncate"><%= c.name %></span>
+              <span class="whitespace-nowrap"><%= rupiah(c.total) %></span>
+            </div>
+            <div class="h-1.5 bg-slate-100 rounded-full mt-1">
+              <div class="h-1.5 bg-emerald-500 rounded-full" style="width: <%= Math.round((c.total / tertinggi) * 100) %>%"></div>
+            </div>
+          </div>
+      <% }) %>
+    <% } %>
+  </section>
+
+  <!-- Status iuran -->
+  <section class="card card-pad">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="card-title">Status iuran <%= periodLabel %></h2>
+      <a href="/keuangan/iuran?periode=<%= period %>" class="text-xs text-indigo-600 hover:underline">Buka rekap</a>
+    </div>
+    <% if (!dues.length) { %><p class="text-sm text-slate-500">Tidak ada tagihan iuran pada periode ini.</p><% } else { %>
+      <ul class="text-sm divide-y divide-slate-100">
+        <% dues.forEach(function (r) { const lunas = r.status === 'lunas'; %>
+          <li class="py-1.5 flex justify-between gap-2">
+            <span class="truncate"><%= r.member_name %></span>
+            <span class="text-xs <%= lunas ? 'text-emerald-700' : 'text-amber-700' %>"><%= lunas ? 'Lunas' : 'Belum bayar' %></span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <!-- Rebutan -->
+  <section class="card card-pad">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="card-title">Rebutan bulan ini</h2>
+      <a href="/keuangan/rebutan?periode=<%= period %>" class="text-xs text-indigo-600 hover:underline">Buka rebutan</a>
+    </div>
+    <% if (!shared.length) { %><p class="text-sm text-slate-500">Tidak ada rebutan pada <%= periodLabel %>.</p><% } else { %>
+      <ul class="text-sm divide-y divide-slate-100">
+        <% shared.forEach(function (e) { %>
+          <li class="py-2 flex justify-between gap-2">
+            <div class="min-w-0">
+              <p class="truncate"><%= kapital(e.title) %></p>
+              <p class="kpi-note"><%= tanggal(e.spent_on) %> · <%= e.pending_count %> anggota belum bayar</p>
+            </div>
+            <span class="whitespace-nowrap text-amber-700"><%= rupiah(e.outstanding) %></span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</div>
+
+<%- include('../partials/foot') %>
