@@ -1,0 +1,1676 @@
+<%
+  /* Kepala halaman publik: token warna, gaya dasar, dan pemicu tema.
+
+     Dipakai bersama oleh beranda dan halaman berita supaya keduanya memakai
+     satu set warna (gelap/terang) yang sama. Parameter yang dibutuhkan:
+       judulHalaman — teks <title>                                   */
+  const _judul = typeof judulHalaman !== 'undefined' ? judulHalaman : '';
+  /* Nilai blur & redup diambil dari pengaturan Tampilan Kelas, jadi admin bisa
+     menyetelnya sendiri untuk mode gelap dan mode terang. Nilai ini ditulis
+     sebagai custom property supaya aturan CSS tetap sama untuk kedua mode. */
+  const _blur  = { dark: heroEfek(owner, 'blur', 'dark'),  light: heroEfek(owner, 'blur', 'light') };
+  const _fade  = { dark: heroEfek(owner, 'fade', 'dark'),  light: heroEfek(owner, 'fade', 'light') };
+  const _efekCss = ['dark', 'light'].map(function (mode) {
+    return `[data-theme='${mode}'] { --lp-blur: ${_blur[mode]}px; --lp-fade: ${_fade[mode] / 100}; }`;
+  }).join(' ');
+%><!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title><%= _judul ? KELAS.nama + ' — ' + _judul : KELAS.nama %></title>
+  <link rel="stylesheet" href="<%= stylesheetUrl %>" />
+  <%
+    /* Favicon memakai logo kelas yang sama dengan pil header. Kalau belum ada
+       logo, browser memakai ikon bawaan (globe) — tidak ada berkas yang perlu
+       disiapkan. */
+  %>
+  <% if (owner?.logo_path) { %>
+    <link rel="icon" href="/public/<%= owner.logo_path %>" />
+    <link rel="apple-touch-icon" href="/public/<%= owner.logo_path %>" />
+  <% } %>
+  <script>
+    // Terapkan tema sebelum halaman digambar supaya tidak ada kedipan warna.
+    (function () {
+      try {
+        var simpanan = localStorage.getItem('lp-tema');
+        if (!simpanan) {
+          simpanan = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = simpanan;
+      } catch (e) { /* localStorage diblokir: tetap memakai tema gelap bawaan */ }
+    })();
+  </script>
+  <style>
+    /* =====================================================================
+       Token warna.
+
+       Dark  = nilai di :root (latar gelap, teks putih).
+       Light = penimpaan di [data-theme="light"].
+
+       Semua komponen hanya memakai token, tidak menulis warna langsung,
+       jadi satu blok di bawah sudah cukup untuk kedua mode.
+       ===================================================================== */
+    :root,
+    [data-theme='dark'] {
+      --bg-base: #020617;
+      --scrim-1: rgba(2, 6, 23, 0.90);
+      --scrim-2: rgba(2, 6, 23, 0.76);
+      --scrim-3: rgba(2, 6, 23, 0.94);
+      --scrim-radial: rgba(2, 6, 23, 0.55);
+      --scrim-left: rgba(2, 6, 23, 0.96);
+      --scrim-left-mid: rgba(2, 6, 23, 0.72);
+
+      --text-1: #f8fafc;
+      --text-2: #cbd5e1;
+      --text-3: #94a3b8;
+      --text-4: #64748b;
+      --accent: #a5b4fc;
+      /* Bayangan teks di atas foto. Offset vertikal sengaja 0 supaya tidak
+         terbaca sebagai bayangan jatuh dan tidak menimbulkan halo. */
+      --text-glow: 0 1px 2px rgba(2, 6, 23, 0.75), 0 0 18px rgba(2, 6, 23, 0.55);
+      --text-glow-sub: 0 1px 2px rgba(2, 6, 23, 0.6), 0 0 14px rgba(2, 6, 23, 0.45);
+      /* Efek foto latar; ditimpa oleh nilai dari menu Tampilan. */
+      --lp-blur: 6px;
+      --lp-fade: 0.22;
+
+      --surface: rgba(15, 23, 42, 0.45);
+      --surface-hover: rgba(15, 23, 42, 0.62);
+      --surface-solid: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hover: rgba(148, 163, 184, 0.32);
+
+      --pill-bg: rgba(15, 23, 42, 0.72);
+      --shadow-pill: 0 10px 34px -14px rgba(2, 6, 23, 0.85);
+      --footer-bg: rgba(2, 6, 23, 0.55);
+      --drawer-bg: rgba(2, 6, 23, 0.94);
+      --modal-bg: rgba(2, 6, 23, 0.78);
+
+      --ghost-bg: rgba(148, 163, 184, 0.10);
+      --ghost-bg-hover: rgba(148, 163, 184, 0.18);
+      --ghost-border: rgba(148, 163, 184, 0.22);
+
+      --field-bg: rgba(2, 6, 23, 0.5);
+      --field-border: rgba(148, 163, 184, 0.24);
+      --placeholder: #475569;
+
+      --icon-indigo: rgba(99, 102, 241, 0.18);
+      --icon-indigo-fg: #a5b4fc;
+      --icon-emerald: rgba(16, 185, 129, 0.16);
+      --icon-emerald-fg: #6ee7b7;
+      --icon-amber: rgba(245, 158, 11, 0.16);
+      --icon-amber-fg: #fcd34d;
+      --icon-rose: rgba(244, 63, 94, 0.16);
+      --icon-rose-fg: #fda4af;
+
+      /* Menu aktif: kapsul abu-abu terang dengan teks gelap, sama seperti
+         penanda di situs rujukan. Tetap terbaca di kedua tema. */
+      --nav-active-bg: #d7d9dd;
+      --nav-active-fg: #171717;
+
+      --shadow-card: 0 18px 40px -18px rgba(2, 6, 23, 0.9);
+      --shadow-modal: 0 30px 60px -20px rgba(2, 6, 23, 0.95);
+      --shadow-brand: none;
+    }
+
+    [data-theme='light'] {
+      --bg-base: #eef2f7;
+      --scrim-1: rgba(241, 245, 249, 0.94);
+      --scrim-2: rgba(248, 250, 252, 0.88);
+      --scrim-3: rgba(241, 245, 249, 0.96);
+      --scrim-radial: rgba(255, 255, 255, 0.62);
+      --scrim-left: rgba(248, 250, 252, 0.97);
+      --scrim-left-mid: rgba(248, 250, 252, 0.85);
+
+      --text-1: #0f172a;
+      --text-2: #334155;
+      --text-3: #475569;
+      --text-4: #64748b;
+      --accent: #4338ca;
+      /* Mode terang: TIDAK ada bayangan. Teks gelap di atas scrim putih sudah
+         cukup kontras, dan bayangan putih hanya menghasilkan halo. */
+      --text-glow: none;
+      --text-glow-sub: none;
+      --lp-blur: 6px;
+      --lp-fade: 0.22;
+
+      --surface: rgba(255, 255, 255, 0.82);
+      --surface-hover: rgba(255, 255, 255, 0.95);
+      --surface-solid: #ffffff;
+      --border: rgba(15, 23, 42, 0.10);
+      --border-hover: rgba(15, 23, 42, 0.20);
+
+      --pill-bg: rgba(255, 255, 255, 0.85);
+      --shadow-pill: 0 10px 30px -14px rgba(15, 23, 42, 0.35);
+      --footer-bg: rgba(255, 255, 255, 0.75);
+      --drawer-bg: rgba(255, 255, 255, 0.97);
+      --modal-bg: rgba(15, 23, 42, 0.45);
+
+      --ghost-bg: rgba(15, 23, 42, 0.04);
+      --ghost-bg-hover: rgba(15, 23, 42, 0.08);
+      --ghost-border: rgba(15, 23, 42, 0.12);
+
+      --field-bg: #ffffff;
+      --field-border: rgba(15, 23, 42, 0.16);
+      --placeholder: #94a3b8;
+
+      --icon-indigo: rgba(99, 102, 241, 0.12);
+      --icon-indigo-fg: #4338ca;
+      --icon-emerald: rgba(16, 185, 129, 0.14);
+      --icon-emerald-fg: #047857;
+      --icon-amber: rgba(245, 158, 11, 0.16);
+      --icon-amber-fg: #b45309;
+      --icon-rose: rgba(244, 63, 94, 0.14);
+      --icon-rose-fg: #be123c;
+
+      /* Menu aktif di tema terang: kapsul abu-abu terang dengan teks gelap. */
+      --nav-active-bg: #e2e5ea;
+      --nav-active-fg: #1f2937;
+
+      --shadow-card: 0 18px 40px -22px rgba(15, 23, 42, 0.45);
+      --shadow-modal: 0 30px 60px -20px rgba(15, 23, 42, 0.35);
+      --shadow-brand: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    :root {
+      --lp-radius: 1rem;
+      --lp-shell: 72rem;
+      /* Sudut panel modal. Panel dan kakinya memakai nilai yang sama supaya
+         pojok bawah tidak terlihat tersambung; diturunkan di layar kecil. */
+      --lp-modal-radius: 1.25rem;
+      --transition: 180ms ease;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+
+    /* Browser mobile membesar-besarkan teks sendiri (text inflating) supaya
+       lebih enak dibaca di layar kecil. Di sini ukuran teks sudah diatur pakai
+       clamp, jadi pembesaran otomatis itu justru membuat judul sebesar
+       headline dan menabrak header. Karena itu auto-sizing dimatikan. */
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      /* Saat lompat ke sebuah bagian halaman, posisinya digeser turun supaya
+         tidak tertutup header pil yang menempel di atas. */
+      scroll-padding-top: 6rem;
+    }
+
+    body.lp {
+      margin: 0;
+      font-family: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text-1);
+      background-color: var(--bg-base);
+      -webkit-font-smoothing: antialiased;
+      /* Kata tanpa spasi (mis. nama file atau username panjang) dipecah di
+         batas baris supaya halaman tidak pernah menggulir horizontal. */
+      overflow-wrap: break-word;
+      transition: background-color var(--transition), color var(--transition);
+      /* Halaman publik memakai kolom flex: isinya mengisi tinggi layar dan
+         footer didorong ke paling bawah. Tanpa ini, footer pada halaman yang
+         isinya pendek (mis. Galeri yang masih sedikit) menempel ke konten
+         dan menyisakan ruang kosong besar di bawahnya. Latar belakang tetap
+         position:fixed, jadi tidak ikut terpengaruh. */
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Isi halaman yang boleh bertambah, footer didorong ke bawah. */
+    body.lp > main { flex: 1 0 auto; }
+    body.lp > .lp-footer { margin-top: auto; }
+
+    /* ---------- Background ---------- */
+    /* Nilai dari menu Tampilan (blur & redup per mode) ditulis di sini,
+       sesudah blok token sehingga menimpanya. */
+    <%- _efekCss %>
+
+    .lp-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--bg-base); }
+    .lp-bg__media {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      /* Foto hanya berfungsi sebagai atmosfer, bukan gambar yang perlu dilihat.
+         Perlakuan yang sama dipakai di kedua mode supaya hasilnya konsisten:
+         foto diredupkan lalu di-blur supaya berubah menjadi warna ambient yang
+         rata. Detail yang tajam justru membuat teks di atasnya sulit dibaca.
+         Besaran blur & redup diatur dari menu Tampilan lewat --lp-blur/--lp-fade. */
+      opacity: var(--lp-fade);
+      filter: blur(var(--lp-blur)) saturate(120%);
+      /* Sedikit diperbesar supaya tepi hasil blur tidak terlihat. */
+      transform: scale(1.06);
+      transition: opacity var(--transition), filter var(--transition);
+    }
+
+    /* Slideshow: slide aktif muncul perlahan di atas slide sebelumnya.
+       Transisi dibuat 0.9s supaya sinkron dengan penundaan `hidden` di JS.
+       Keyframe berakhir di --lp-fade supaya foto tetap redup setelah animasi
+       selesai, mengikuti nilai slider dari menu Tampilan. */
+    .lp-bg__media.is-active {
+      animation: lp-slide-in .9s ease-out both;
+      z-index: 1;
+    }
+    @keyframes lp-slide-in {
+      from { opacity: 0; }
+      to   { opacity: var(--lp-fade); }
+    }
+    .lp-bg__scrim {
+      position: absolute; inset: 0;
+      /* Tiga lapis, dari belakang ke depan:
+         1. vertikal   — menahan bagian atas & bawah halaman
+         2. radial     — karenanya di tengah-tengah
+         3. horizontal — sisi kiri, tempat seluruh teks rata-kiri berada.
+         Lapisan ketiga inilah yang membuat judul tetap terbaca di atas foto
+         terang tanpa membuat seluruh layar jadi gelap. */
+      background:
+        linear-gradient(90deg, var(--scrim-left) 0%, var(--scrim-left-mid) 42%, transparent 78%),
+        radial-gradient(120% 80% at 50% 0%, var(--scrim-radial) 0%, var(--scrim-3) 62%, var(--scrim-3) 100%),
+        linear-gradient(180deg, var(--scrim-1) 0%, var(--scrim-2) 40%, var(--scrim-3) 100%);
+      transition: background var(--transition);
+    }
+    /* Tanpa slideshow, latar jadi warna polos. Gradien di atas dibuat untuk
+       meredupkan foto, jadi di halaman tanpa foto ia hanya jadi nada
+       gelap yang tidak merata. */
+    .lp-bg--solid .lp-bg__scrim { background: var(--bg-base); }
+
+    /* ---------- Layout ---------- */
+    .lp-shell {
+      position: relative; z-index: 1;
+      width: 100%;
+      max-width: var(--lp-shell);
+      margin-inline: auto;
+      padding-inline: 1rem;
+      /* Safe-area menjaga isi tidak tertutup notch / garis gestur iOS. */
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+    }
+    @media (min-width: 640px)  { .lp-shell { padding-inline: 1.5rem; } }
+    @media (min-width: 1024px) { .lp-shell { padding-inline: 2rem; } }
+
+    /* ---------- Header ----------
+       Bentuknya pil mengambang: ia tidak menempel ke tepi atas, melainkan
+       melayang dengan margin dan sudut bulat penuh seperti pada referensi.
+       Baris di dalamnya satu flex: brand | nav | aksi (aksi terdorong ke
+       kanan oleh margin-left auto). */
+    .lp-header {
+      position: sticky;
+      top: 0.75rem;
+      z-index: 40;
+      padding-block: 0.75rem;
+      /* Baris pembungkus sengaja dibuat tembus pandang. Kalau diberi warna,
+         akan muncul sebagai garis horizontal selebar layar di belakang pil —
+         padahal bentuk header yang diinginkan adalah pil melayang. */
+      background: transparent;
+    }
+    .lp-header__inner {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem 0.5rem 1rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--pill-bg);
+      backdrop-filter: blur(16px) saturate(150%);
+      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      box-shadow: var(--shadow-pill);
+      transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .lp-brand {
+      display: flex; align-items: center; gap: 0.625rem;
+      min-width: 0;
+      flex-shrink: 0;
+      padding-right: 0.5rem;
+      color: inherit; text-decoration: none;
+    }
+    /* Logo kelas biasanya berkas lebar (contohnya 1698x926), jadi tinggi yang
+       menentukan tampilan. Nilai dinaikkan supaya gambar tetap terbaca di
+       dalam pil yang sudah tightly packed. */
+    .lp-brand__logo {
+      height: 2.75rem; width: auto; max-width: 11rem;
+      object-fit: contain; flex-shrink: 0;
+      filter: var(--shadow-brand);
+    }
+    .lp-brand__fallback {
+      display: flex; align-items: center; justify-content: center;
+      height: 2rem; width: 2rem; flex-shrink: 0;
+      border-radius: 9999px;
+      background: #4f46e5; color: #fff;
+      font-weight: 700; font-size: 1rem;
+    }
+    .lp-brand__copy { min-width: 0; line-height: 1.35; }
+    /* Nama kelas memakai overflow:hidden supaya bisa dipangkas dengan ellipsis
+       di layar sempit. Karena itu line-height-nya dilebihkan: kalau terlalu
+       rapat, huruf berdescender seperti "g" ikut terpotong. */
+    .lp-brand__name {
+      display: block; font-weight: 700; font-size: 1.0625rem;
+      letter-spacing: -0.02em;
+      line-height: 1.35;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ---------- Header ringkas (mobile) ----------
+
+       Di layar sempit nav desktop digantikan hamburger, jadi ruang di dalam
+       pil tinggal logo + nama + dua tombol. Tagline disembunyikan dan semua
+       ukuran dipeloskan supaya baris tetap muat di layar 360px tanpa
+       menggulir horizontal. */
+    @media (max-width: 767px) {
+      .lp-header {
+        /* Di layar kecil header tidak lagi menempel di atas. Isi halaman (judul,
+           subjudul) tidak bisa naik ke belakang pil, dan ruangnya lebih lega
+           karena tidak perlu menyisakan tempat untuk header. */
+        position: static;
+        top: auto;
+        padding-block: 0.75rem;
+      }
+      .lp-header__inner { gap: 0.375rem; padding: 0.375rem 0.375rem 0.375rem 0.75rem; }
+      .lp-brand { gap: 0.5rem; padding-right: 0; }
+      .lp-brand__logo { height: 2.25rem; max-width: 9rem; }
+      .lp-brand__fallback { height: 1.75rem; width: 1.75rem; font-size: 0.875rem; }
+      .lp-brand__name { font-size: 0.9375rem; line-height: 1.4; }
+      .lp-header__right { gap: 0.375rem; padding-left: 0; }
+      .lp-btn { padding: 0.4375rem 0.875rem; font-size: 0.8125rem; }
+      .lp-icon-btn { height: 2rem; width: 2rem; }
+    }
+
+    /* Layar sangat sempit (320–380px): nama kelas dipangkas maksimal agar
+       tombol tetap punya ruang. */
+    @media (max-width: 400px) {
+      .lp-brand__name { font-size: 0.875rem; line-height: 1.4; }
+      .lp-brand__logo { max-width: 6.5rem; }
+      .lp-btn { padding: 0.4375rem 0.6875rem; }
+      .lp-btn--lg { padding: 0.6875rem 1.125rem; }
+    }
+
+    /* Nav: rata kiri, menempel setelah brand seperti pada referensi. */
+    .lp-nav {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      /* Jarak antar menu dirapatkan supaya menunya tidak melebar. */
+      gap: 0.125rem;
+      min-width: 0;
+      /* Wadah menu tetap polos: hanya item yang diklik yang diberi kapsul. */
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .lp-nav::-webkit-scrollbar { display: none; }
+    @media (min-width: 900px) { .lp-nav { display: flex; } }
+
+    .lp-nav__link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /* Lebar mengikuti teks, bukan lebar tetap, supaya jarak antar menu rapat. */
+      min-width: 0;
+      min-height: 2.25rem;
+      padding: 0.375rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 0.9375rem; font-weight: 500;
+      letter-spacing: 0.01em;
+      color: var(--text-2); text-decoration: none;
+      white-space: nowrap;
+      transition: color var(--transition), background-color var(--transition);
+    }
+    .lp-nav__link:hover { color: var(--text-1); background: var(--ghost-bg-hover); }
+    /* Menu yang sedang dibuka dibalik warnanya, dan bekasnya bertahan:
+       aturan :hover untuk item aktif sengaja dikunci agar tidak berubah. */
+    .lp-nav__link[aria-current='page'],
+    .lp-nav__link[aria-current='page']:hover {
+      color: var(--nav-active-fg);
+      background: var(--nav-active-bg);
+      font-weight: 600;
+    }
+    /* Di layar yang lebih sempit, padasi menu dirapatkan lagi. */
+    @media (min-width: 900px) and (max-width: 1180px) {
+      .lp-nav__link { padding-inline: 0.5rem; font-size: 0.875rem; }
+    }
+
+    .lp-header__right {
+      display: flex; align-items: center; gap: 0.5rem;
+      margin-left: auto;
+      padding-left: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    /* ---------- Buttons ---------- */
+    .lp-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+      padding: 0.5rem 1.125rem;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      font-size: 0.875rem; font-weight: 500;
+      cursor: pointer; text-decoration: none; white-space: nowrap;
+      transition: background-color var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+    }
+    .lp-btn--primary { background: #4f46e5; color: #fff; }
+    .lp-btn--primary:hover { background: #4338ca; }
+    .lp-btn--ghost {
+      background: var(--ghost-bg);
+      border-color: var(--ghost-border);
+      color: var(--text-2);
+    }
+    .lp-btn--ghost:hover { background: var(--ghost-bg-hover); color: var(--text-1); }
+    .lp-btn--lg { padding: 0.75rem 1.625rem; font-size: 0.9375rem; }
+    .lp-btn:active { transform: scale(.985); }
+
+    .lp-icon-btn {
+      display: inline-flex;
+      align-items: center; justify-content: center;
+      height: 2.25rem; width: 2.25rem;
+      border-radius: 9999px;
+      border: 1px solid var(--ghost-border);
+      background: var(--ghost-bg);
+      color: var(--text-2);
+      cursor: pointer;
+      transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+    }
+    .lp-icon-btn:hover { background: var(--ghost-bg-hover); color: var(--text-1); }
+    .lp-icon-btn svg { display: block; }
+
+    /* Hamburger hanya di mobile. */
+    .lp-icon-btn--menu { display: none; }
+    @media (max-width: 767px) { .lp-icon-btn--menu { display: inline-flex; } }
+
+    /* ---------- Mobile drawer ---------- */
+    /* Panel melayang sendiri di bawah pil header, jadi tidak menempel tepi. */
+    .lp-drawer {
+      margin-top: 0.5rem;
+      border-radius: 1.25rem;
+      border: 1px solid var(--border);
+      background: var(--pill-bg);
+      backdrop-filter: blur(16px) saturate(150%);
+      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      box-shadow: var(--shadow-pill);
+      overflow: hidden;
+      display: none;
+      transition: background var(--transition), border-color var(--transition);
+    }
+    .lp-drawer.is-open { display: block; animation: lp-drawer-in .22s ease-out; }
+    @keyframes lp-drawer-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .lp-drawer__inner { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.625rem; }
+    .lp-drawer__link {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 3rem;
+      padding: 0.75rem 1rem;
+      /* Menu geser memakai kapsul penuh, sama seperti menu atas. */
+      border-radius: 9999px;
+      font-size: 0.9375rem; font-weight: 500;
+      color: var(--text-2); text-decoration: none;
+      background: var(--ghost-bg);
+      transition: background-color var(--transition), color var(--transition);
+    }
+    .lp-drawer__link:hover { background: var(--ghost-bg-hover); color: var(--text-1); }
+      /* Sama seperti menu atas, halaman yang sedang dibuka ditandai tegas. */
+      .lp-drawer__link[aria-current='page'],
+      .lp-drawer__link[aria-current='page']:hover {
+        background: var(--nav-active-bg);
+        color: var(--nav-active-fg);
+        font-weight: 600;
+      }
+    .lp-drawer__sep { height: 1px; background: var(--border); margin-block: 0.375rem; transition: background var(--transition); }
+
+    /* ---------- Hero ---------- */
+    /* Beranda memakai satu layar penuh: hero mengisi tinggi viewport.
+       Yang dikurangi dari tinggi layar adalah tinggi header DAN footer,
+       supaya beranda pas satu layar tanpa muncul bilah gulir. */
+    .lp-hero {
+      display: flex; flex-direction: column;
+      align-items: flex-start; justify-content: center;
+      text-align: left;
+      min-height: calc(100vh - 7.25rem);
+      min-height: calc(100dvh - 7.25rem);
+      padding-block: 3rem;
+    }
+    .lp-hero__title {
+      margin: 0 0 1rem;
+      font-size: clamp(2.25rem, 6vw, 4rem);
+      font-weight: 700; line-height: 1.08; letter-spacing: -0.03em;
+      /* Bayangan hanya dipakai di mode gelap: teks putih di atas foto perlu
+         bantuan agar tidak tenggelam. Di mode terang teks sudah gelap di atas
+         scrim putih, sehingga bayangan justru memunculkan halo di sekeliling
+         huruf dan membuatnya terlihat bergaris. */
+      text-shadow: var(--text-glow);
+    }
+    .lp-hero__sub {
+      margin: 0 0 2rem; max-width: 34rem;
+      font-size: clamp(1rem, 2.2vw, 1.25rem); line-height: 1.6;
+      color: var(--text-1);
+      text-shadow: var(--text-glow-sub);
+    }
+    .lp-hero__actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.75rem; }
+
+    /* Petunjuk gulir ke bawah; hilang begitu halaman bisa digulir. */
+    .lp-scroll {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      margin-top: 3rem;
+      font-size: 0.75rem; color: var(--text-4);
+      text-decoration: none;
+    }
+    .lp-scroll svg { display: block; animation: lp-bounce 1.8s ease-in-out infinite; }
+    @keyframes lp-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+
+    /* ---------- Sections ---------- */
+    .lp-section { padding-block: 1rem 4rem; }
+    .lp-section__head { margin-bottom: 1.75rem; }
+    .lp-eyebrow {
+      margin: 0 0 0.5rem;
+      font-size: clamp(0.625rem, 0.55rem + 0.3vw, 0.6875rem);
+      font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--accent);
+      /* Kata panjang dipangkas dengan ellipsis, bukan memaksa baris baru. */
+      overflow-wrap: anywhere;
+    }
+    .lp-section__title {
+      margin: 0 0 0.5rem;
+      /* clamp menjaga judul tetap proporsional: di layar 360px judul besar
+           masih muat satu-dua baris, di layar lebar tidakmelewati 1.75rem. */
+      font-size: clamp(1.25rem, 1rem + 2.2vw, 1.75rem);
+      font-weight: 700; letter-spacing: -0.02em; line-height: 1.2;
+      /* Baris judul diratakan panjangnya supaya tidak ada baris pertama
+         yang sangat pendek di atas baris panjang. */
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+    .lp-section__desc {
+      margin: 0;
+      font-size: clamp(0.875rem, 0.82rem + 0.3vw, 0.9375rem);
+      line-height: 1.6; color: var(--text-3);
+      overflow-wrap: anywhere;
+    }
+
+    .lp-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+    @media (min-width: 640px)  { .lp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1024px) { .lp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    .lp-card {
+      display: flex; flex-direction: column; gap: 0.75rem;
+      padding: 1.375rem;
+      border-radius: var(--lp-radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: inherit; text-decoration: none;
+      transition: transform var(--transition), border-color var(--transition), background-color var(--transition), box-shadow var(--transition);
+    }
+    .lp-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+      box-shadow: var(--shadow-card);
+    }
+    .lp-card__icon {
+      display: flex; align-items: center; justify-content: center;
+      height: 2.75rem; width: 2.75rem;
+      border-radius: 0.75rem; flex-shrink: 0;
+      transition: background-color var(--transition), color var(--transition);
+    }
+    .lp-card__icon svg { display: block; }
+    .lp-card--indigo  .lp-card__icon { background: var(--icon-indigo);  color: var(--icon-indigo-fg); }
+    .lp-card--emerald .lp-card__icon { background: var(--icon-emerald); color: var(--icon-emerald-fg); }
+    .lp-card--amber   .lp-card__icon { background: var(--icon-amber);   color: var(--icon-amber-fg); }
+    .lp-card--rose    .lp-card__icon { background: var(--icon-rose);    color: var(--icon-rose-fg); }
+
+    .lp-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
+    .lp-card__desc { margin: 0; font-size: 0.8125rem; line-height: 1.55; color: var(--text-3); }
+
+    /* ---------- Halaman berita ---------- */
+    /* Samakan dengan koran daring: judul besar, satu berita utama di kiri,
+       lalu daftar berita lain dalam dua kolom di bawahnya. */
+    .lp-page { padding-block: 1.5rem 4rem; }
+    .lp-page__head { margin-bottom: 2rem; }
+
+    .lp-news-lead {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr;
+      align-items: center;
+      padding: 1.75rem;
+      margin-bottom: 2.5rem;
+      border-radius: 1.25rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: border-color var(--transition), background-color var(--transition);
+    }
+    @media (min-width: 900px) { .lp-news-lead { grid-template-columns: 1.25fr 1fr; gap: 2.5rem; } }
+    .lp-news-lead__label {
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      align-self: start;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      background: var(--icon-indigo);
+      color: var(--icon-indigo-fg);
+      font-size: 0.6875rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .lp-news-lead__title {
+      margin: 0.75rem 0 0.625rem;
+      font-size: clamp(1.5rem, 3.5vw, 2.125rem);
+      font-weight: 700; line-height: 1.2; letter-spacing: -0.02em;
+    }
+    .lp-news-lead__desc {
+      margin: 0 0 1.25rem;
+      font-size: 0.9375rem; line-height: 1.65; color: var(--text-2);
+    }
+    .lp-news-lead__meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.8125rem; color: var(--text-4); }
+    .lp-news-lead__art {
+      display: flex; flex-direction: column; justify-content: center;
+      gap: 1rem;
+      padding: 1.5rem;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      background: var(--ghost-bg);
+    }
+
+    .lp-news-list { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+    @media (min-width: 700px)  { .lp-news-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1100px) { .lp-news-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    .lp-news-item {
+      display: flex; flex-direction: column; gap: 0.5rem;
+      padding: 1.25rem;
+      border-radius: var(--lp-radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: inherit; text-decoration: none;
+      transition: transform var(--transition), border-color var(--transition), background-color var(--transition), box-shadow var(--transition);
+    }
+    .lp-news-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+      box-shadow: var(--shadow-card);
+    }
+    .lp-news-item__tag {
+      align-self: flex-start;
+      padding: 0.1875rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.6875rem; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .lp-news-item__title { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; }
+    .lp-news-item__desc {
+      margin: 0;
+      font-size: 0.8125rem; line-height: 1.55; color: var(--text-3);
+      display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .lp-news-item__meta { margin-top: auto; padding-top: 0.5rem; font-size: 0.75rem; color: var(--text-4); }
+
+    .lp-empty {
+      padding: 3rem 1.5rem;
+      border: 1px dashed var(--border-hover);
+      border-radius: var(--lp-radius);
+      text-align: center;
+      font-size: 0.9375rem;
+      color: var(--text-3);
+    }
+
+    /* ---------- Kartu angka (KPI) ---------- */
+    .lp-kpi { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-bottom: 1rem; }
+    @media (min-width: 640px)  { .lp-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1024px) { .lp-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .lp-kpi--3 { grid-template-columns: 1fr; }
+    @media (min-width: 640px)  { .lp-kpi--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1024px) { .lp-kpi--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    /* Lima kartu: tetap satu baris mulai layar ekstra lebar. */
+    .lp-kpi--5 { grid-template-columns: 1fr; }
+    @media (min-width: 640px)  { .lp-kpi--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1024px) { .lp-kpi--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1440px) { .lp-kpi--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    /* Enam kartu: dua baris seimbang (3 + 3) mulai tablet lebar. */
+    .lp-kpi--6 { grid-template-columns: 1fr; }
+    @media (min-width: 640px)  { .lp-kpi--6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1024px) { .lp-kpi--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    .lp-kpi__card {
+      padding: 1.25rem;
+      border-radius: var(--lp-radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: border-color var(--transition), background-color var(--transition);
+      /* Kolom flex supaya catatan kecil bisa didorong ke dasar kartu. Dengan
+         begitu semua kartu dalam satu baris terlihat sama tinggi dan angka
+         besarnya tetap sejajar, walau panjang catatannya berbeda. */
+      display: flex; flex-direction: column;
+      text-align: left;
+    }
+    .lp-kpi__label {
+      margin: 0 0 0.5rem;
+      font-size: clamp(0.625rem, 0.58rem + 0.2vw, 0.6875rem);
+      font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--text-3);
+      overflow-wrap: anywhere;
+    }
+    /* Angka rupiah bisa panjang ("Rp 4.030.000"), jadi ukurannya memakai
+       clamp: mengikuti lebar layar dan tetap muat di kartu 2 kolom. */
+    .lp-kpi__value {
+      margin: 0;
+      font-size: clamp(1.25rem, 1rem + 2vw, 1.75rem);
+      font-weight: 700; line-height: 1.15; letter-spacing: -0.02em;
+      overflow-wrap: anywhere;
+    }
+    .lp-kpi__value--good { color: #10b981; }
+    .lp-kpi__value--warn { color: #f43f5e; }
+    .lp-kpi__note {
+      margin: auto 0 0; padding-top: 0.5rem;
+      font-size: 0.75rem; line-height: 1.4; color: var(--text-4);
+      /* Catatan kartu sering berupa kalimat panjang; di layar sempit
+         dipangkas supaya tidak mendorong kartu jadi melebar. */
+      overflow-wrap: anywhere;
+    }
+
+    /* Kartu angka yang bisa diklik untuk membuka daftar lengkapnya. Isinya
+       memakai <span> (bukan <p>) supaya tetap valid di dalam <button>. */
+    .lp-kpi__card--action {
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition), transform var(--transition);
+    }
+    .lp-kpi__card--action .lp-kpi__label,
+    .lp-kpi__card--action .lp-kpi__value,
+    .lp-kpi__card--action .lp-kpi__note { display: block; }
+    .lp-kpi__card--action:hover,
+    .lp-kpi__card--action:focus-visible {
+      border-color: var(--border-hover);
+      background: var(--ghost-bg-hover);
+      transform: translateY(-2px);
+    }
+    .lp-kpi__card--action:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+    /* Kartu Riwayat dibuat lebih redup supaya tidak menyamarkan kartu aktif. */
+    .lp-kpi__card--muted { opacity: 0.82; }
+    .lp-kpi__card--muted:hover,
+    .lp-kpi__card--muted:focus-visible { opacity: 1; }
+
+    /* ---------- Panel: dua kolom seperti dasbor ---------- */
+    .lp-split { display: grid; gap: 1rem; grid-template-columns: 1fr; margin-bottom: 1rem; }
+    @media (min-width: 1024px) { .lp-split { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .lp-panel {
+      padding: 1.5rem;
+      border-radius: var(--lp-radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: border-color var(--transition), background-color var(--transition);
+    }
+    .lp-panel--flush { margin-bottom: 1rem; }
+    .lp-panel__head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 1rem; margin-bottom: 1rem;
+    }
+    .lp-panel__title {
+      margin: 0;
+      font-size: clamp(0.9375rem, 0.9rem + 0.3vw, 1.0625rem);
+      font-weight: 600; letter-spacing: -0.01em;
+      /* Judul panel boleh turun ke baris baru, tapi angka ringkasan di
+         sebelah kanan tetap tidak tertimpa. */
+      min-width: 0; overflow-wrap: anywhere;
+    }
+    .lp-panel__title--warn { color: #f43f5e; }
+    .lp-panel__link { font-size: 0.8125rem; color: var(--accent); text-decoration: none; white-space: nowrap; }
+    .lp-panel__link:hover { text-decoration: underline; }
+    .lp-panel__note { font-size: 0.8125rem; color: var(--text-4); white-space: nowrap; }
+    .lp-panel__empty { margin: 0; font-size: 0.875rem; line-height: 1.6; color: var(--text-3); }
+
+    /* ---------- Baris daftar ---------- */
+    .lp-rows { margin: 0; }
+    .lp-rows__item {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 1rem;
+      padding-block: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+    .lp-rows__item:first-child { border-top: 0; padding-top: 0; }
+    .lp-rows__item:last-child { padding-bottom: 0; }
+    /* Kolom kiri: judul + keterangan. min-width:0 supaya teks panjang bisa
+       dipangkas dan tidak mendorong kolom nilai keluar layar. */
+    .lp-rows__main { min-width: 0; flex: 1 1 auto; }
+    /* Kolom kanan: angka rupiah, selalu utuh dan rata kanan. */
+    .lp-rows__value {
+      flex-shrink: 0;
+      text-align: right;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--text-1);
+    }
+    .lp-rows__value--in { color: #10b981; }
+    .lp-rows__value--out { color: #f43f5e; }
+    .lp-rows__title { margin: 0; font-size: 0.9375rem; font-weight: 500; overflow-wrap: anywhere; }
+    .lp-rows__meta { margin: 0.125rem 0 0; font-size: 0.75rem; color: var(--text-4); overflow-wrap: anywhere; }
+    .lp-rows__date {
+      flex-shrink: 0;
+      font-size: 0.75rem; color: var(--text-3);
+      padding: 0.1875rem 0.5rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .lp-rows__tag {
+      flex-shrink: 0;
+      font-size: 0.6875rem; font-weight: 600;
+      padding: 0.1875rem 0.5rem;
+      border-radius: 9999px;
+      background: var(--ghost-bg); color: var(--text-3);
+      white-space: nowrap;
+    }
+    .lp-rows__tag--warn { background: var(--icon-rose); color: var(--icon-rose-fg); }
+    .lp-rows__tag--good { background: var(--icon-emerald); color: var(--icon-emerald-fg); }
+
+    /* ---------- Catatan ---------- */
+    .lp-notes { display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+    @media (min-width: 640px) { .lp-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .lp-note {
+      padding: 1rem;
+      border-radius: 0.875rem;
+      border: 1px solid var(--border);
+      background: var(--ghost-bg);
+    }
+    .lp-note__title { margin: 0; font-size: 0.9375rem; font-weight: 500; }
+    .lp-note__meta { margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--text-4); }
+
+    /* ---------- Grafik batang arus kas ---------- */
+    .lp-bars { margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+    .lp-bars__row { display: grid; grid-template-columns: 3.75rem 1fr auto; align-items: center; gap: 0.75rem; }
+    .lp-bars__label { font-size: 0.75rem; color: var(--text-4); white-space: nowrap; }
+    .lp-bars__track { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .lp-bars__bar { display: block; height: 0.5rem; border-radius: 9999px; min-width: 2px; }
+    .lp-bars__bar--in  { background: #10b981; }
+    .lp-bars__bar--out { background: #f43f5e; }
+    .lp-bars__value { font-size: 0.75rem; color: var(--text-3); white-space: nowrap; }
+
+    .lp-legend { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.25rem 0 0; font-size: 0.75rem; color: var(--text-3); }
+    .lp-legend span { display: inline-flex; align-items: center; gap: 0.375rem; }
+    .lp-legend__dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; display: inline-block; }
+    .lp-legend__dot--in  { background: #10b981; }
+    .lp-legend__dot--out { background: #f43f5e; }
+    .lp-legend__note { color: var(--text-4); }
+
+    /* ---------- Tabel ---------- */
+    .lp-table-wrap { overflow-x: auto; }
+    .lp-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .lp-table th, .lp-table td { padding: 0.625rem 0.5rem; text-align: left; border-top: 1px solid var(--border); }
+    .lp-table thead th {
+      font-size: 0.6875rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--text-3); white-space: nowrap;
+    }
+    .lp-table tbody tr:first-child > * { border-top: 0; }
+    .lp-table__name { font-weight: 500; white-space: nowrap; }
+    .lp-table__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .lp-table__num--good { color: #10b981; }
+    .lp-table__num--warn { color: #f43f5e; }
+    /* Tabel rekap iuran: di layar sempit dilebihkan agar bisa digeser
+       horizontal, bukan dipampangkan sampai kolomnya berdesakan. */
+    .lp-table--rekap { min-width: 26rem; }
+    /* Varian rapat: tabel yang kolomnya memang banyak, jadi pada layar
+       sangat kecil kolom kedua disembunyikan. */
+    .lp-table--padat { min-width: 22rem; }
+
+    .lp-page__note { margin: 0.5rem 0 0; font-size: 0.8125rem; line-height: 1.6; color: var(--text-4); }
+
+    /* ---------- Pemilih dana (dropdown ringkas) ----------
+       Dropdown bawaan browser biasanya melebar penuh dan memakai gaya
+       sistem. Di sini lebarnya dibuat menyusut isi (width: auto) dan
+       tampilannya disamakan dengan kartu lain, jadi field-nya hanya selebar
+       nama dana yang terpilih. Saat jumlah dana bertambah, yang bertambah
+       hanya isi dropdown-nya — lebar baris tidak ikut tumbuh. */
+    .lp-dana {
+      display: inline-flex; flex-wrap: wrap; align-items: center;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
+      max-width: 100%;
+    }
+    .lp-dana__label {
+      font-size: 0.6875rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--text-4);
+    }
+    .lp-dana__field {
+      position: relative;
+      display: inline-flex; align-items: center;
+      max-width: 100%;
+    }
+    .lp-dana__field:focus-within {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+    .lp-dana__dot {
+      position: absolute; left: 0.75rem;
+      width: 0.5rem; height: 0.5rem;
+      border-radius: 9999px;
+      pointer-events: none;
+    }
+    .lp-dana__dot--indigo  { background: #6366f1; }
+    .lp-dana__dot--emerald { background: #10b981; }
+    .lp-dana__dot--amber   { background: #f59e0b; }
+    .lp-dana__dot--rose    { background: #f43f5e; }
+    .lp-dana__select {
+      /* width:auto + max-width: dropdown menyusut isi, bukan/lebar halaman.
+         min-width:0 wajib supaya teks panjang tidak memaksa kartu melebar. */
+      width: auto; min-width: 0;
+      max-width: min(100%, 18rem);
+      appearance: none; -webkit-appearance: none;
+      padding: 0.5rem 2.25rem 0.5rem 1.5rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text-1);
+      font: inherit; font-size: 0.8125rem; font-weight: 500;
+      line-height: 1.4;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition);
+    }
+    .lp-dana__select:hover { border-color: var(--border-hover); background: var(--surface-hover); }
+    .lp-dana__select:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+    .lp-dana__select option {
+      /* Opsi dropdown bawaan browser tidak ikut mewarisi warna teks, jadi
+         ditulis eksplisit supaya tetap terbaca di kedua tema. */
+      background: var(--surface-solid);
+      color: var(--text-1);
+    }
+    .lp-dana__chevron {
+      position: absolute; right: 0.75rem;
+      pointer-events: none;
+      color: var(--text-3);
+    }
+
+    /* ---------- Nomor urut tabel ---------- */
+    /* Angka urut memakai tabular-nums supaya kolomnya sejajar dan tidak
+       ikut bergeser ketika berpindah halaman. */
+    .lp-table__nourut {
+      width: 1%;
+      text-align: right;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-4);
+      white-space: nowrap;
+      padding-right: 0.75rem;
+    }
+
+    /* ---------- Paginasi tabel anggota ----------
+       Tabel anggota dipotong 10 baris per halaman supaya panelnya tidak
+       memanjang mengikuti jumlah anggota. Ringkasan jumlah anggota tetap
+       ditulis di kepala panel. */
+    .lp-paginasi {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      margin-top: 1rem;
+      padding-top: 0.875rem;
+      border-top: 1px solid var(--border);
+    }
+    .lp-paginasi__ringkas {
+      margin: 0;
+      font-size: 0.75rem; color: var(--text-4);
+      font-variant-numeric: tabular-nums;
+    }
+    .lp-paginasi__nav {
+      display: flex; align-items: center;
+      gap: 0.5rem;
+    }
+    .lp-paginasi__btn {
+      display: inline-flex; align-items: center;
+      gap: 0.25rem;
+      padding: 0.375rem 0.625rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--ghost-bg);
+      color: var(--text-2);
+      font-size: 0.75rem; font-weight: 500;
+      text-decoration: none; white-space: nowrap;
+      transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+    }
+    .lp-paginasi__btn svg { flex-shrink: 0; }
+    .lp-paginasi__btn:hover,
+    .lp-paginasi__btn:focus-visible {
+      border-color: var(--border-hover);
+      background: var(--ghost-bg-hover);
+      color: var(--text-1);
+    }
+    .lp-paginasi__btn:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+    /* Tombol yang tidak punya tujuan (halaman pertama/terakhir) tetap
+       memakai ruang supaya baris tidak "bergeser" saat berpindah halaman. */
+    .lp-paginasi__btn.is-disabled {
+      opacity: 0.45; cursor: default; pointer-events: none;
+    }
+    .lp-paginasi__posisi {
+      font-size: 0.75rem; color: var(--text-3);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 480px) {
+      /* Di layar sempit tombol paging dirapatkan ke kanan penuh supaya
+         tidak berdesakan dengan ringkasan jumlah baris. */
+      .lp-paginasi { flex-direction: column; align-items: stretch; }
+      .lp-paginasi__nav { justify-content: space-between; }
+    }
+
+    /* ---------- Galeri ---------- */
+    .lp-galeri { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+    @media (min-width: 560px)  { .lp-galeri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 900px)  { .lp-galeri { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1280px) { .lp-galeri { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    .lp-shot {
+      display: flex; flex-direction: column;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--lp-radius);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      transition: transform var(--transition), border-color var(--transition), background-color var(--transition), box-shadow var(--transition);
+    }
+    .lp-shot:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+      box-shadow: var(--shadow-card);
+    }
+    .lp-shot__frame {
+      position: relative;
+      display: block;
+      aspect-ratio: 4 / 3;
+      background: var(--ghost-bg);
+      overflow: hidden;
+    }
+    .lp-shot__frame img,
+    .lp-shot__frame video {
+      width: 100%; height: 100%;
+      object-fit: cover; display: block;
+      transition: transform .4s ease;
+    }
+    .lp-shot:hover .lp-shot__frame img,
+    .lp-shot:hover .lp-shot__frame video { transform: scale(1.04); }
+    .lp-shot__play {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      background: rgb(2 6 23 / 0.35);
+      pointer-events: none;
+    }
+    .lp-shot__play svg {
+      background: rgb(2 6 23 / 0.55);
+      border-radius: 9999px;
+      padding: 0.75rem;
+      width: 3rem; height: 3rem;
+    }
+    .lp-shot__badge {
+      position: absolute; right: 0.5rem; bottom: 0.5rem;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      background: rgb(2 6 23 / 0.7);
+      color: #fff;
+      font-size: 0.625rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    /* Penanda jumlah foto pada kartu: muncul hanya bila satu kenangan punya
+   lebih dari satu foto. */
+    .lp-shot__count {
+      position: absolute; left: 0.5rem; bottom: 0.5rem;
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      padding: 0.1875rem 0.5rem;
+      border-radius: 9999px;
+      background: rgb(2 6 23 / 0.72);
+      color: #fff;
+      font-size: 0.6875rem; font-weight: 600;
+    }
+    .lp-shot__count svg { display: block; }
+
+    /* Penghitung posisi di penonton galeri, mis. "2 dari 5 foto". */
+    .lp-viewer__pos {
+      display: inline-block;
+      margin: 0 0 0.375rem;
+      padding: 0.125rem 0.625rem;
+      border-radius: 9999px;
+      background: rgb(148 163 184 / 0.18);
+      color: #e2e8f0;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .lp-viewer__pos[hidden] { display: none; }
+
+    .lp-shot__body { display: block; padding: 0.875rem 1rem 1rem; }
+    .lp-shot__title {
+      display: block;
+      font-size: 0.9375rem; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .lp-shot__meta {
+      display: block; margin-top: 0.1875rem;
+      font-size: 0.75rem; color: var(--text-4);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ---------- Paginasi ---------- */
+    .lp-pagination { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 2rem; font-size: 0.875rem; color: var(--text-3); }
+    .lp-pagination a {
+      padding: 0.5rem 0.875rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      color: var(--text-2); text-decoration: none;
+      transition: background-color var(--transition), color var(--transition);
+    }
+    .lp-pagination a:hover { background: var(--ghost-bg-hover); color: var(--text-1); }
+
+    /* ---------- Penonton (lightbox) ---------- */
+    .lp-viewer {
+      position: fixed; inset: 0; z-index: 70;
+      display: flex; align-items: center; justify-content: center;
+      padding: 1.5rem;
+      background: rgb(2 6 23 / 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+    .lp-viewer.is-open { opacity: 1; }
+    /* Aturan `display` di atas menimpa perilaku bawaan atribut `hidden`, jadi
+       overlay tetap menutupi halaman walau transparan dan menahan semua klik.
+       Karena itu `hidden` harus ditegaskan ulang di sini. */
+    .lp-viewer[hidden] { display: none; }
+    .lp-viewer__figure {
+      margin: 0;
+      display: flex; flex-direction: column;
+      gap: 1rem;
+      max-width: 60rem; width: 100%;
+      max-height: 100%;
+    }
+    .lp-viewer__stage {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 0; flex: 1;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: rgb(2 6 23 / 0.6);
+    }
+    .lp-viewer__stage img,
+    .lp-viewer__stage video { max-width: 100%; max-height: 70vh; width: auto; height: auto; display: block; }
+    .lp-viewer__caption { flex-shrink: 0; }
+    .lp-viewer__title { margin: 0 0 0.25rem; font-size: 1.125rem; font-weight: 700; color: #f8fafc; }
+    .lp-viewer__desc { margin: 0 0 0.375rem; font-size: 0.875rem; line-height: 1.6; color: #cbd5e1; }
+    .lp-viewer__meta { margin: 0; font-size: 0.75rem; color: #94a3b8; }
+
+    .lp-viewer__close,
+    .lp-viewer__nav {
+      position: absolute;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 9999px;
+      border: 1px solid rgb(148 163 184 / 0.25);
+      background: rgb(15 23 42 / 0.7);
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: background-color var(--transition), color var(--transition);
+    }
+    .lp-viewer__close:hover,
+    .lp-viewer__nav:hover { background: rgb(30 41 59 / 0.9); color: #fff; }
+    .lp-viewer__close { top: 1rem; right: 1rem; height: 2.5rem; width: 2.5rem; font-size: 1.5rem; line-height: 1; }
+    .lp-viewer__nav { top: 50%; transform: translateY(-50%); height: 2.75rem; width: 2.75rem; }
+    .lp-viewer__nav svg { display: block; }
+    .lp-viewer__nav--prev { left: 1rem; }
+    .lp-viewer__nav--next { right: 1rem; }
+
+    /* ---------- Footer ---------- */
+    .lp-footer {
+      border-top: 1px solid var(--border);
+      background: var(--footer-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: background var(--transition), border-color var(--transition);
+    }
+    /* Footer sengaja dibuat tipis: isinya hanya satu baris teks, jadi
+       tinggi besar hanya menambah ruang kosong di dasar halaman.
+       Teksnya tetap memakai --text-3 (bukan --text-4) karena berada di atas
+       latar foto yang gelap sekaligus terang; sekarang ukuran hurufnya
+       kecil, jadi kontrasnya justru lebih perlu dijaga. */
+    .lp-footer__inner {
+      padding-block: 0.75rem;
+      text-align: center;
+      font-size: 0.6875rem;
+      line-height: 1.4;
+      letter-spacing: 0.01em;
+      color: var(--text-3);
+    }
+    .lp-footer__inner p { margin: 0; }
+
+    /* ---------- Modal ---------- */
+    .lp-modal {
+      position: fixed; inset: 0; z-index: 60;
+      display: flex; align-items: center; justify-content: center;
+      padding: 1.25rem;
+      background: var(--modal-bg);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0; visibility: hidden;
+      transition: opacity .22s ease, visibility .22s ease, background var(--transition);
+    }
+    .lp-modal.is-open { opacity: 1; visibility: visible; }
+    .lp-modal__panel {
+      width: 100%; max-width: 24rem;
+      padding: 1.75rem;
+      border-radius: var(--lp-modal-radius);
+      border: 1px solid var(--border-hover);
+      background: var(--surface-solid);
+      box-shadow: var(--shadow-modal);
+      transform: translateY(14px) scale(.97);
+      transition: transform .22s ease, background var(--transition), border-color var(--transition), box-shadow var(--transition);
+    }
+    .lp-modal.is-open .lp-modal__panel { transform: none; }
+    /* Panel lebar untuk daftar panjang (tugas, agenda, catatan). */
+    .lp-modal__panel--wide { max-width: 42rem; }
+    .lp-modal__sub { margin: 0.25rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--text-3); }
+    .lp-modal__subjudul { margin: 0 0 0.625rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+    .lp-riwayat__grup + .lp-riwayat__grup { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+    .lp-modal__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+    .lp-modal__title {
+      margin: 0;
+      font-size: clamp(1.0625rem, 1rem + 0.8vw, 1.25rem);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .lp-modal__eyebrow { margin: 0 0 0.25rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+    .lp-modal__close {
+      display: flex; align-items: center; justify-content: center;
+      height: 2rem; width: 2rem; flex-shrink: 0;
+      border-radius: 0.5rem; border: 0;
+      background: var(--ghost-bg); color: var(--text-2);
+      cursor: pointer;
+      transition: background-color var(--transition), color var(--transition);
+    }
+    .lp-modal__close:hover { background: var(--ghost-bg-hover); color: var(--text-1); }
+    .lp-modal__close svg { display: block; }
+
+    .lp-field { display: block; margin-bottom: 1rem; }
+    .lp-field > span { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; color: var(--text-3); }
+    .lp-field input {
+      width: 100%;
+      padding: 0.6875rem 0.875rem;
+      border-radius: 0.625rem;
+      border: 1px solid var(--field-border);
+      background: var(--field-bg);
+      color: var(--text-1);
+      font-size: 0.9375rem; outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition), color var(--transition);
+    }
+    .lp-field input::placeholder { color: var(--placeholder); }
+    .lp-field input:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25); }
+
+    .lp-modal__row { margin-top: 1rem; text-align: center; }
+    .lp-link { font-size: 0.8125rem; color: var(--accent); text-decoration: none; }
+    .lp-link:hover { text-decoration: underline; }
+
+    /* =========================================================================
+       Task Detail Modal
+       ========================================================================= */
+    .lp-modal__body { padding: 1.5rem; overflow-y: auto; max-height: 60vh; }
+    /* Sudut kaki modal mengikuti sudut panel (lewat --lp-modal-radius) supaya
+       tidak terlihat sambungan di pojok bawah. */
+    .lp-modal__foot {
+      display: flex; justify-content: flex-end; gap: 0.5rem;
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border);
+      background: var(--ghost-bg);
+      border-bottom-left-radius: var(--lp-modal-radius);
+      border-bottom-right-radius: var(--lp-modal-radius);
+    }
+    .lp-task-detail { display: grid; gap: 1rem; }
+    .lp-task-detail__field { display: grid; gap: 0.375rem; }
+    .lp-task-detail__field dt { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+    .lp-task-detail__field dd { margin: 0; line-height: 1.6; color: var(--text-2); }
+    .lp-task-detail__field dd[class*="whitespace-pre"] { white-space: pre-wrap; }
+    .lp-task-detail__field dd .lp-status { margin-top: 0.25rem; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lp-bg__media { display: none; }
+      * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+
+    /* =========================================================================
+       Penyesuaian untuk layar kecil.
+
+      Semua yang di atas sudah memakai grid/flex yang turun otomatis,
+       jadi blok ini hanya memeriksa hal yang tidak tertangani otomatis:
+       jarak yang terlalu longgar, tabel yang meluber, dan tombol yang
+       bertabrakan dengan tepi layar.
+       ========================================================================= */
+    @media (max-width: 640px) {
+      /* Hero: turunkan tinggi minimum supaya tidak melebihi satu layar. */
+      /* Mobile: header lebih pendek, tapi footer tetap ikut dihitung. */
+      .lp-hero {
+        min-height: calc(100vh - 6.75rem);
+        min-height: calc(100dvh - 6.75rem);
+        padding-block: 2.5rem;
+      }
+
+      /* Judul bagian & sel: beri ruang antarbaris yang lebih lega. */
+      .lp-page { padding-block: 1rem 3rem; }
+      .lp-section { padding-block: 0.5rem 3rem; }
+      .lp-section__head { margin-bottom: 1.25rem; }
+      /* Huruf eyebrow dibuat rapat agar tetap muat di layar 360px. */
+      .lp-eyebrow { letter-spacing: 0.08em; }
+      .lp-page__head { margin-bottom: 1.5rem; }
+
+      /* Kartu & panel: padding lebih hemat supaya isi tidak terasa sempit. */
+      .lp-card { padding: 1.125rem; }
+      .lp-panel { padding: 1.125rem; }
+      .lp-kpi { gap: 0.75rem; }
+      .lp-kpi__card { padding: 1rem; }
+      .lp-kpi__label { font-size: 0.625rem; letter-spacing: 0.06em; }
+      .lp-panel__head { flex-wrap: wrap; gap: 0.25rem; }
+
+      /* Tombol hero tetap penuh-ish supaya mudah ditekan dengan jari. */
+      .lp-hero__actions { width: 100%; }
+      .lp-hero__actions .lp-btn { flex: 1 1 12rem; }
+
+      /* Baris daftar: judul boleh turun ke baris baru, tanggal tetap di kanan. */
+      .lp-rows__item { gap: 0.75rem; }
+      .lp-rows__title { font-size: 0.875rem; }
+
+      /* Tabel iuran: nama panjang boleh dipotong, angka tetap utuh. */
+      .lp-table { font-size: 0.8125rem; }
+      .lp-table th, .lp-table td { padding: 0.5rem 0.375rem; }
+
+      /* Grafik batang: perkecil kolom periode agar batang tidak tersempit. */
+      .lp-bars__row { grid-template-columns: 3.25rem 1fr auto; gap: 0.5rem; }
+      .lp-legend { gap: 0.75rem; }
+
+      /* Paginasi boleh membungkus ke dua baris. */
+      .lp-pagination { flex-wrap: wrap; gap: 0.375rem; }
+
+      /* Modal masuk: panel mengisi layar dengan sisakan ruang di sekeliling. */
+      .lp-modal { padding: 1rem; }
+      .lp-modal__panel { padding: 1.375rem; }
+      :root { --lp-modal-radius: 1rem; }
+    }
+
+    /* Penonton galeri: tombol panah duduk di bawah gambar, bukan di sisi,
+       supaya tidak menutupi isi di layar sempit. */
+    @media (max-width: 640px) {
+      .lp-viewer { padding: 0.75rem; }
+      .lp-viewer__stage img, .lp-viewer__stage video { max-height: 52vh; }
+      .lp-viewer__nav {
+        top: auto; bottom: 0.75rem; transform: none;
+        height: 2.5rem; width: 2.5rem;
+      }
+      .lp-viewer__nav--prev { left: 50%; margin-left: -3.25rem; }
+      .lp-viewer__nav--next { left: 50%; margin-left: 0.75rem; }
+      .lp-viewer__close { top: 0.5rem; right: 0.5rem; height: 2.25rem; width: 2.25rem; }
+    }
+
+    /* Galeri grid: pada layar sangat kecil tetap 1 kolom, tapi card tetap proporsional */
+    @media (max-width: 480px) {
+      .lp-galeri { gap: 0.75rem; }
+      .lp-shot { border-radius: 1rem; }
+      .lp-shot__frame { aspect-ratio: 4 / 3; }
+      .lp-shot__count { font-size: 0.625rem; padding: 0.125rem 0.375rem; }
+      .lp-shot__title { font-size: 0.875rem; }
+      .lp-shot__meta { font-size: 0.6875rem; }
+      .lp-shot__count { padding: 0.125rem 0.375rem; font-size: 0.625rem; }
+      .lp-shot__count svg { width: 11px; height: 11px; }
+    }
+
+    /* ============================================================
+       Galeri card - responsive & touch-friendly
+       ============================================================ */
+    /* Card base: aspect-ratio 4:3, rounded, shadow, transition */
+    .lp-shot {
+      display: flex; flex-direction: column;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow: hidden;
+      cursor: pointer;
+      color: inherit;
+      text-decoration: none;
+      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .lp-shot:active { transform: scale(0.98); }
+    .lp-shot:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+      box-shadow: 0 12px 24px -12px rgba(2, 6, 23, 0.4);
+    }
+
+    /* Frame: 4:3 aspect ratio, object-fit cover */
+    .lp-shot__frame {
+      position: relative;
+      display: block;
+      aspect-ratio: 4 / 3;
+      background: var(--ghost-bg);
+      overflow: hidden;
+    }
+    .lp-shot__frame img,
+    .lp-shot__frame video {
+      width: 100%; height: 100%;
+      object-fit: cover; display: block;
+      transition: transform 0.3s ease;
+    }
+    .lp-shot:hover .lp-shot__frame img,
+    .lp-shot:hover .lp-shot__frame video { transform: scale(1.03); }
+
+    /* Video play overlay */
+    .lp-shot__play {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      background: rgb(2 6 23 / 0.35);
+      pointer-events: none;
+      opacity: 0; transition: opacity 0.2s ease;
+    }
+    .lp-shot:hover .lp-shot__play { opacity: 1; }
+    .lp-shot__play svg {
+      background: rgb(2 6 23 / 0.55);
+      border-radius: 9999px;
+      padding: 0.75rem;
+      width: 3rem; height: 3rem;
+    }
+
+    /* Badges */
+    .lp-shot__badge {
+      position: absolute; right: 0.5rem; bottom: 0.5rem;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      background: rgb(2 6 23 / 0.7);
+      color: #fff;
+      font-size: 0.625rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .lp-shot__count {
+      position: absolute; left: 0.5rem; bottom: 0.5rem;
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      padding: 0.1875rem 0.5rem;
+      border-radius: 9999px;
+      background: rgb(2 6 23 / 0.72);
+      color: #fff;
+      font-size: 0.6875rem; font-weight: 600;
+    }
+    .lp-shot__count svg { display: block; }
+
+    /* Body */
+    .lp-shot__body { display: block; padding: 1rem 1rem 1rem; }
+    .lp-shot__title {
+      display: block;
+      font-size: 0.9375rem; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .lp-shot__meta {
+      display: block; margin-top: 0.25rem;
+      font-size: 0.75rem; color: var(--text-4);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ============================================================
+       Grid layout - responsive
+       ============================================================ */
+    .lp-galeri { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+    @media (min-width: 560px)  { .lp-galeri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 900px)  { .lp-galeri { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1280px) { .lp-galeri { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    /* Small screens: tighter gap, single column stays */
+    @media (max-width: 480px) {
+      .lp-galeri { gap: 0.75rem; }
+      .lp-shot { border-radius: 1rem; }
+      .lp-shot__frame { aspect-ratio: 4 / 3; }
+      .lp-shot__count { font-size: 0.625rem; padding: 0.125rem 0.375rem; }
+      .lp-shot__title { font-size: 0.875rem; }
+      .lp-shot__meta { font-size: 0.6875rem; }
+      .lp-shot__count { padding: 0.125rem 0.375rem; font-size: 0.625rem; }
+      .lp-shot__count svg { width: 11px; height: 11px; }
+    }
+
+    /* Ultra small screens */
+    @media (max-width: 380px) {
+      .lp-galeri { gap: 0.625rem; }
+      .lp-shot__title { font-size: 0.8125rem; }
+      .lp-shot__meta { font-size: 0.625rem; }
+    }
+
+    /* Penonton galeri mobile: navigasi di bawah, swipe support */
+    @media (max-width: 640px) {
+      .lp-viewer { padding: 0.75rem; }
+      .lp-viewer__stage img, .lp-viewer__stage video { max-height: 55vh; }
+      .lp-viewer__nav {
+        top: auto; bottom: 0.75rem; transform: none;
+        height: 3rem; width: 3rem;
+      }
+      .lp-viewer__nav--prev { left: 50%; margin-left: -3.75rem; }
+      .lp-viewer__nav--next { left: 50%; margin-left: 0.75rem; }
+      .lp-viewer__close { top: 0.5rem; right: 0.5rem; height: 2.5rem; width: 2.5rem; }
+      .lp-viewer__pos { font-size: 0.75rem; padding: 0.1875rem 0.625rem; }
+    }
+
+    /* Layar sangat kecil: tambahan ruang */
+    @media (max-width: 380px) {
+      .lp-viewer { padding: 0.5rem; }
+      .lp-viewer__stage img, .lp-viewer__stage video { max-height: 50vh; }
+      .lp-viewer__nav { height: 2.75rem; width: 2.75rem; bottom: 0.5rem; }
+      .lp-viewer__nav--prev { margin-left: -3.5rem; }
+      .lp-viewer__close { height: 2.25rem; width: 2.25rem; }
+    }
+
+    /* Layar sangat kecil: sembunyikan kolom kedua tabel yang padat supaya
+       kolom nama & target tidak saling berdesakan. Tabel rekap iuran tidak
+       ikut tersembunyi karenamins-width-nya membuat tabel bisa digeser. */
+    @media (max-width: 420px) {
+      .lp-table--padat th:nth-child(2), .lp-table--padat td:nth-child(2) { display: none; }
+    }
+
+    /* =========================================================================
+       Matakuliah Publik — Detail matakuliah publik (responsive, clean)
+       ========================================================================= */
+    .lp-section--hero {
+      padding-block: 3rem 2rem;
+      text-align: center;
+    }
+    .lp-hero__meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 1rem; }
+    .lp-badge {
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.6875rem; font-weight: 600;
+      white-space: nowrap;
+    }
+    .lp-badge svg { display: block; }
+    .lp-badge--primary { background: var(--icon-indigo); color: var(--icon-indigo-fg); }
+    .lp-badge--outline { border: 1px solid var(--border); background: transparent; color: var(--text-2); }
+    .lp-badge--pin { background: var(--icon-amber); color: var(--icon-amber-fg); }
+
+    .lp-hero__title { margin: 0 0 0.5rem; font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+    .lp-hero__sub { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .lp-hero__info { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; color: var(--text-2); font-size: 0.9375rem; }
+    .lp-info { display: inline-flex; align-items: center; gap: 0.375rem; }
+    .lp-info svg { display: block; flex-shrink: 0; color: var(--text-3); }
+
+    .lp-section__head { margin-bottom: 1.5rem; }
+    .lp-subsection { margin: 2rem 0 0.75rem; font-size: 0.875rem; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    /* Tasks */
+    .lp-tasks { display: flex; flex-direction: column; gap: 1.5rem; }
+    .lp-task-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+    .lp-task { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem; border-radius: 0.875rem; border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(10px); transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+    .lp-task:hover { transform: translateY(-2px); border-color: var(--border-hover); box-shadow: var(--shadow-card); }
+    .lp-task__main { flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+    .lp-task__title { font-weight: 500; margin-bottom: 0.25rem; }
+    .lp-task__meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.8125rem; color: var(--text-3); }
+    .lp-task__note-count { background: var(--icon-indigo); color: var(--icon-indigo-fg); padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 500; }
+    .lp-status { padding: 0.1875rem 0.625rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+    .lp-status--pending { background: var(--icon-amber); color: var(--icon-amber-fg); }
+    .lp-status--overdue { background: var(--icon-rose); color: var(--icon-rose-fg); }
+    .lp-status--done { background: var(--icon-emerald); color: var(--icon-emerald-fg); }
+    .lp-task--overdue .lp-task__title { text-decoration: line-through; opacity: 0.7; }
+    .lp-task--done .lp-task__title { opacity: 0.7; }
+
+    /* Notes — tata letak (grid 2 kolom) ada di blok "Catatan" lebih atas;
+       di sini hanya gaya kartunya supaya tidak saling menimpa. */
+    .lp-note { padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(10px); }
+    .lp-note__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .lp-note__title { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+    .lp-note__date { font-size: 0.8125rem; color: var(--text-3); white-space: nowrap; }
+    .lp-note__body { margin-top: 0.75rem; line-height: 1.7; color: var(--text-2); white-space: pre-wrap; }
+
+    /* Events */
+    .lp-events { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+    .lp-event { padding: 1rem; border-radius: 0.875rem; border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(10px); }
+    .lp-event__content { margin-bottom: 0.5rem; }
+    .lp-event__title { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+    .lp-event__desc { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--text-3); }
+    .lp-event__meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.8125rem; color: var(--text-3); }
+    .lp-event__kind { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1875rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 500; }
+    .lp-event__kind--rapat { background: var(--icon-indigo); color: var(--icon-indigo-fg); }
+    .lp-event__kind--ujian { background: var(--icon-rose); color: var(--icon-rose-fg); }
+    .lp-event__kind--acara { background: var(--icon-amber); color: var(--icon-amber-fg); }
+    .lp-event__kind--library { background: var(--icon-emerald); color: var(--icon-emerald-fg); }
+    .lp-event__kind--libur { background: var(--icon-rose); color: var(--icon-rose-fg); }
+    .lp-event__kind--lainnya { background: var(--icon-amber); color: var(--icon-amber-fg); }
+    .lp-event__date, .lp-event__room { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8125rem; color: var(--text-3); }
+
+    /* Status badge for notes */
+    .lp-badge--pin { background: var(--icon-amber); color: var(--icon-amber-fg); padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; }
+
+    /* Empty state */
+    .lp-empty { padding: 3rem 1.5rem; border: 1px dashed var(--border-hover); border-radius: 1rem; text-align: center; font-size: 0.9375rem; color: var(--text-3); }
+
+    /* Meta info on hero */
+    .lp-hero__meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 1rem; }
+    .lp-hero__info { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; color: var(--text-2); font-size: 0.9375rem; margin-top: 0.5rem; }
+    .lp-info { display: inline-flex; align-items: center; gap: 0.375rem; }
+    .lp-info svg { display: block; flex-shrink: 0; color: var(--text-3); }
+    .lp-badge { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+    .lp-badge svg { display: block; }
+    .lp-badge--primary { background: var(--icon-indigo); color: var(--icon-indigo-fg); }
+    .lp-badge--outline { border: 1px solid var(--border); background: transparent; color: var(--text-2); }
+
+    @media (max-width: 640px) {
+      .lp-section--hero { padding-block: 2rem 1.5rem; }
+      .lp-hero__title { font-size: clamp(1.5rem, 7vw, 2rem); }
+      .lp-hero__info { flex-direction: column; gap: 0.75rem; }
+    }
+  </style>
+</head>

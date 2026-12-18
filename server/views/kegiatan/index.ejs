@@ -1,0 +1,158 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <p class="page-eyebrow">Kegiatan</p>
+    <h1 class="page-title">Ringkasan Kegiatan Kelas</h1>
+    <p class="page-desc">Semester aktif: <%= semesterName %> · <%= (owner && owner.brand_title) || 'Uang Kas Kelas' %></p>
+  </div>
+  <div class="page-actions">
+    <a href="/kegiatan/kalender" class="btn">Kalender</a>
+    <a href="/keuangan" class="btn btn-primary">Keuangan kelas</a>
+  </div>
+</div>
+
+<!-- Angka ringkas -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <a href="/kegiatan/jadwal" class="card card-pad hover:border-slate-300">
+    <p class="kpi-label">Mata kuliah semester ini</p>
+    <p class="kpi-value"><%= courses.length %></p>
+  </a>
+  <a href="/kegiatan/tugas" class="card card-pad hover:border-slate-300">
+    <p class="kpi-label">Tugas belum selesai</p>
+    <p class="kpi-value"><%= assignments.upcoming + assignments.overdue %></p>
+    <p class="kpi-note"><%= assignments.overdue %> lewat tenggat</p>
+  </a>
+  <a href="/kegiatan/tugas?status=selesai" class="card card-pad hover:border-slate-300">
+    <p class="kpi-label">Sudah selesai</p>
+    <p class="kpi-value text-emerald-700"><%= assignments.done %></p>
+    <p class="kpi-note">dari <%= assignments.total %> tugas</p>
+  </a>
+  <a href="/kegiatan/catatan" class="card card-pad hover:border-slate-300">
+    <p class="kpi-label">Catatan kelas</p>
+    <p class="kpi-value"><%= [...noteCounts.values()].reduce((a, b) => a + b, 0) %></p>
+    <p class="kpi-note"><%= notes.length %> catatan terbaru</p>
+  </a>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-6">
+  <!-- Jadwal hari ini -->
+  <section class="card card-pad">
+    <div class="card-head">
+      <h2 class="card-title" data-section-open="all-today-schedule" style="cursor: pointer;" aria-label="Lihat semua jadwal hari ini">
+        Jadwal hari ini
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.5rem; opacity: 0.6;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/></svg>
+      </h2>
+    </div>
+    <% if (!today.length) { %>
+      <div class="empty">Tidak ada mata kuliah hari ini. Cocok untuk mengerjakan tugas yang tertunda.</div>
+    <% } else { %>
+      <ul class="divide-y divide-slate-100">
+        <% today.forEach(function (c) { %>
+          <li class="py-3 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <a href="/kegiatan/matakuliah/<%= c.id %>" class="font-medium hover:underline truncate block"><%= kapital(c.subject) %></a>
+              <p class="text-xs text-slate-500">
+                <%= String(c.starts_at).slice(0, 5) %>–<%= String(c.ends_at).slice(0, 5) %>
+                <% if (c.room) { %> · <%= c.room %><% } %>
+                <% if (c.lecturer) { %> · <%= c.lecturer %><% } %>
+              </p>
+            </div>
+            <% if (noteCounts.get(c.id)) { %>
+              <span class="badge badge-slate"><%= noteCounts.get(c.id) %> catatan</span>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <!-- Tugas terdekat -->
+  <section class="card card-pad">
+    <div class="card-head">
+      <h2 class="card-title" data-section-open="all-upcoming-tasks" style="cursor: pointer;" aria-label="Lihat semua tugas mendatang">
+        Tugas terdekat
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.5rem; opacity: 0.6;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/></svg>
+      </h2>
+    </div>
+    <% if (!soon.length) { %>
+      <div class="empty">Tidak ada tugas dengan tenggat dalam waktu dekat.</div>
+    <% } else { %>
+      <ul class="divide-y divide-slate-100">
+        <% soon.forEach(function (a) { %>
+          <li class="py-3 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <a href="/kegiatan/tugas/<%= a.id %>" class="font-medium hover:underline truncate block"><%= kapital(a.title) %></a>
+              <p class="text-xs text-slate-500 truncate">
+                <%= a.course_subject || a.subject %><% if (a.note_count) { %> · <%= a.note_count %> catatan tugas<% } %>
+              </p>
+            </div>
+            <span class="badge badge-slate"><%= tanggal(a.due_at) %></span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <!-- Tugas terlambat -->
+  <section class="card card-pad border-rose-200 bg-rose-50">
+    <div class="card-head">
+      <h2 class="card-title text-rose-700">Terlambat &amp; belum dikerjakan</h2>
+      <a href="/kegiatan/tugas" class="text-sm text-rose-600 hover:underline">Rincian</a>
+    </div>
+    <% if (!late.length) { %>
+      <p class="text-sm text-slate-600">Tidak ada tugas yang lewat tenggat. Pertahankan.</p>
+    <% } else { %>
+      <ul class="divide-y divide-rose-200">
+        <% late.forEach(function (a) { %>
+          <li class="py-2 flex items-center justify-between gap-3 text-sm">
+            <a href="/kegiatan/tugas/<%= a.id %>" class="hover:underline truncate"><%= kapital(a.title) %></a>
+            <span class="badge badge-rose whitespace-nowrap"><%= tanggal(a.due_at) %></span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <!-- Agenda mendatang -->
+  <section class="card card-pad">
+    <div class="card-head">
+      <h2 class="card-title">Agenda mendatang</h2>
+      <a href="/kegiatan/agenda" class="text-sm text-indigo-600 hover:underline">Kelola agenda</a>
+    </div>
+    <% if (!events.length) { %>
+      <div class="empty">Belum ada agenda. Rapat, ujian, dan acara kelas dicatat di halaman agenda.</div>
+    <% } else { %>
+      <ul class="divide-y divide-slate-100">
+        <% events.forEach(function (e) { %>
+          <li class="py-2 flex items-center justify-between gap-3 text-sm">
+            <span class="truncate"><%= kapital(e.title) %></span>
+            <span class="badge badge-indigo whitespace-nowrap"><%= tanggal(e.starts_on) %></span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <!-- Catatan terbaru -->
+  <section class="lg:col-span-2 card card-pad">
+    <div class="card-head">
+      <h2 class="card-title">Catatan kelas terbaru</h2>
+      <a href="/kegiatan/catatan" class="text-sm text-indigo-600 hover:underline">Semua catatan</a>
+    </div>
+    <% if (!notes.length) { %>
+      <div class="empty">Belum ada catatan kelas.</div>
+    <% } else { %>
+      <div class="grid md:grid-cols-2 gap-3">
+        <% notes.forEach(function (n) { %>
+          <a href="/kegiatan/matakuliah/<%= n.course_id %>" class="p-3 rounded-lg border border-slate-200 hover:bg-slate-50">
+            <p class="font-medium text-sm truncate"><%= kapital(n.title) %></p>
+            <p class="text-xs text-slate-500 truncate"><%= n.course_subject %> · <%= tanggal(n.noted_on || n.created_at) %></p>
+          </a>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,592 @@
+<%- include('partials/lp-head', { judulHalaman: 'Rekap Keuangan' }) %>
+<%- include('partials/lp-header') %>
+
+<%
+  if (typeof kapital !== 'function') {
+    var kapital = function (teks) {
+      return String(teks ?? '').replace(/(^|[\s(\-–—/])([a-zà-öø-ÿ])/g, (m, s, h) => s + h.toUpperCase());
+    };
+  }
+%>
+
+<main class="lp-shell lp-page">
+  <div class="lp-page__head">
+    <p class="lp-eyebrow">Rekap Keuangan</p>
+    <h1 class="lp-section__title">Ringkasan <%= fund.name %></h1>
+    <p class="lp-section__desc">Data kas, iuran anggota, dan tunggakan yang bisa dibaca semua anggota.</p>
+
+    <!-- Pemilih dana memakai dropdown yang lebarnya menyusut isinya, bukan
+         deretan kapsul. Begitu jumlah dana bertambah, halaman ini tetap
+         rapi: yang bertambah hanya isi dropdown-nya, bukan lebar baris.
+         Tiap opsi membawa nama dana dan saldo supaya pilihan tidak perlu
+         dibuka dulu untuk melihat isinya. -->
+    <% if ((funds || []).length > 1) { %>
+      <form method="get" action="/rekap-keuangan" class="lp-dana">
+        <label class="lp-dana__label" for="lp-dana-pilih">Dana</label>
+        <div class="lp-dana__field">
+          <span class="lp-dana__dot lp-dana__dot--<%= ['indigo','emerald','amber','rose'].includes(fund.color) ? fund.color : 'indigo' %>" aria-hidden="true"></span>
+          <select class="lp-dana__select" id="lp-dana-pilih" name="dana" onchange="this.form.submit()">
+            <% funds.forEach(function (f) { %>
+              <option value="<%= f.slug %>" <%= fund.id === f.id ? 'selected' : '' %>>
+                <%= f.name %> — <%= rupiah(f.saldo) %>
+              </option>
+            <% }) %>
+          </select>
+          <svg class="lp-dana__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </form>
+    <% } %>
+  </div>
+
+  <!-- Semua kartu angka bisa diketuk: pop-upnya berisi rincian angkanya.
+       Enam kartu diletakkan dalam satu grid supaya tidak ada slot kosong di
+       baris terakhir pada layar 2 kolom. -->
+  <div class="lp-kpi lp-kpi--6">
+    <button type="button" class="lp-kpi__card lp-kpi__card--action"
+            data-lp-modal-open="modal-saldo" aria-label="Lihat rincian saldo kas">
+      <span class="lp-kpi__label">Saldo Kas</span>
+      <span class="lp-kpi__value lp-kpi__value--good"><%= rupiah(total.saldo) %></span>
+      <span class="lp-kpi__note">dari <%= total.jumlah %> transaksi · ketuk untuk rincian</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action"
+            data-lp-modal-open="modal-masuk" aria-label="Lihat rincian total masuk">
+      <span class="lp-kpi__label">Total Masuk</span>
+      <span class="lp-kpi__value"><%= rupiah(total.masuk) %></span>
+      <span class="lp-kpi__note">Bulan ini <%= rupiah(bulanIni.masuk) %> · ketuk untuk rincian</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action"
+            data-lp-modal-open="modal-keluar" aria-label="Lihat rincian total keluar">
+      <span class="lp-kpi__label">Total Keluar</span>
+      <span class="lp-kpi__value lp-kpi__value--warn"><%= rupiah(total.keluar) %></span>
+      <span class="lp-kpi__note">Bulan ini <%= rupiah(bulanIni.keluar) %> · ketuk untuk rincian</span>
+    </button>
+
+    <button type="button" class="lp-kpi__card lp-kpi__card--action"
+            data-lp-modal-open="modal-tunggakan" aria-label="Lihat rincian iuran belum lunas">
+      <span class="lp-kpi__label">Iuran Belum Lunas</span>
+      <span class="lp-kpi__value lp-kpi__value--warn"><%= rupiah(sorotan.dues_outstanding_total) %></span>
+      <span class="lp-kpi__note"><%= sorotan.dues_outstanding_count %> tagihan tertunda · ketuk untuk rincian</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action"
+            data-lp-modal-open="modal-rebutan" aria-label="Lihat rincian rebutan belum dibayar">
+      <span class="lp-kpi__label">Rebutan Belum Dibayar</span>
+      <span class="lp-kpi__value"><%= rupiah(sorotan.shared_outstanding_total) %></span>
+      <span class="lp-kpi__note"><%= sorotan.shared_outstanding_count %> bagian anggota · ketuk untuk rincian</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action"
+            data-lp-modal-open="modal-progres" aria-label="Lihat rincian progres iuran">
+      <span class="lp-kpi__label">Progres Iuran</span>
+      <span class="lp-kpi__value"><%= persenIuran %>%</span>
+      <span class="lp-kpi__note"><%= rupiah(totalTerbayar) %> dari <%= rupiah(totalTarget) %> · ketuk untuk rincian</span>
+    </button>
+  </div>
+
+  <div class="lp-split">
+    <!-- Arus kas -->
+    <section class="lp-panel">
+      <header class="lp-panel__head">
+        <h2 class="lp-panel__title">Arus kas 6 bulan terakhir</h2>
+      </header>
+      <% if (!arus.length) { %>
+        <p class="lp-panel__empty">Belum ada transaksi untuk ditampilkan.</p>
+      <% } else {
+        // Bar tertinggi dipakai sebagai acuan panjang batang, supaya
+        // bulan paling ramai tidak membuat bulan lain tak terlihat.
+        const puncak = Math.max(...arus.map((b) => Math.max(b.masuk, b.keluar)), 1);
+      %>
+        <ul class="lp-bars">
+          <% arus.forEach(function (b) { %>
+            <li class="lp-bars__row">
+              <%/* Label bulan ditulis ringkas ("Okt 26"). Nilai aslinya YYYY-MM
+                   disimpan di title supaya bulan yang ini sedang dibaca. */%>
+              <span class="lp-bars__label" title="<%= b.period %>"><%= b.label %>&nbsp;<%= String(b.year).slice(2) %></span>
+              <span class="lp-bars__track">
+                <% if (b.masuk > 0) { %>
+                  <span class="lp-bars__bar lp-bars__bar--in" style="width: <%= Math.round((b.masuk / puncak) * 100) %>%"></span>
+                <% } %>
+                <% if (b.keluar > 0) { %>
+                  <span class="lp-bars__bar lp-bars__bar--out" style="width: <%= Math.round((b.keluar / puncak) * 100) %>%"></span>
+                <% } %>
+              </span>
+              <span class="lp-bars__value">Rp <%= Number(b.masuk - b.keluar).toLocaleString('id-ID') %></span>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="lp-legend">
+          <span><i class="lp-legend__dot lp-legend__dot--in"></i> Masuk</span>
+          <span><i class="lp-legend__dot lp-legend__dot--out"></i> Keluar</span>
+          <span class="lp-legend__note">Angka di kanan = selisih bulan itu.</span>
+        </p>
+      <% } %>
+    </section>
+
+    <!-- Iuran per anggota -->
+    <section class="lp-panel">
+      <header class="lp-panel__head">
+        <h2 class="lp-panel__title">Iuran anggota</h2>
+        <span class="lp-panel__note"><%= anggota.length %> orang</span>
+      </header>
+      <% if (!anggota.length) { %>
+        <p class="lp-panel__empty">Belum ada anggota yang tercatat.</p>
+      <% } else {
+        /* Tautan halaman tetap membawa dana yang sedang dipilih, jadi berpindah
+           halaman tidak ikut mengganti dana. */
+        const tautanHal = (n) => '/rekap-keuangan?dana=' + encodeURIComponent(fund.slug) + '&hal=' + n;
+      %>
+        <div class="lp-table-wrap">
+          <table class="lp-table lp-table--rekap">
+            <thead>
+              <tr>
+                <th scope="col" class="lp-table__nourut" aria-label="No.">#</th>
+                <th scope="col">Nama</th>
+                <th scope="col" class="lp-table__num">Target</th>
+                <th scope="col" class="lp-table__num">Terbayar</th>
+                <th scope="col" class="lp-table__num">Sisa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% anggotaHal.forEach(function (m, i) {
+                   const sisa = Math.max(0, m.target - (m.terbayar || 0));
+                   const no = halMulai + i;
+               %>
+                <tr>
+                  <td class="lp-table__nourut"><%= no %></td>
+                  <th scope="row" class="lp-table__name"><%= kapital(m.name) %></th>
+                  <td class="lp-table__num"><%= m.target.toLocaleString('id-ID') %></td>
+                  <td class="lp-table__num lp-table__num--good"><%= Number(m.terbayar || 0).toLocaleString('id-ID') %></td>
+                  <td class="lp-table__num <%= sisa > 0 ? 'lp-table__num--warn' : '' %>"><%= sisa.toLocaleString('id-ID') %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <% if (totalHal > 1) { %>
+          <nav class="lp-paginasi" aria-label="Halaman anggota">
+            <p class="lp-paginasi__ringkas">
+              Menampilkan <%= halMulai %>–<%= halSelesai %> dari <%= anggota.length %> anggota
+            </p>
+            <div class="lp-paginasi__nav">
+              <% if (hal > 1) { %>
+                <a class="lp-paginasi__btn" href="<%= tautanHal(hal - 1) %>" rel="prev">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                  <span>Sebelumnya</span>
+                </a>
+              <% } else { %>
+                <span class="lp-paginasi__btn is-disabled" aria-disabled="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                  <span>Sebelumnya</span>
+                </span>
+              <% } %>
+
+              <span class="lp-paginasi__posisi">Hal. <%= hal %> / <%= totalHal %></span>
+
+              <% if (hal < totalHal) { %>
+                <a class="lp-paginasi__btn" href="<%= tautanHal(hal + 1) %>" rel="next">
+                  <span>Berikutnya</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </a>
+              <% } else { %>
+                <span class="lp-paginasi__btn is-disabled" aria-disabled="true">
+                  <span>Berikutnya</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              <% } %>
+            </div>
+          </nav>
+        <% } %>
+      <% } %>
+    </section>
+  </div>
+
+  <p class="lp-page__note">
+    Angka di halaman ini dibaca langsung dari pencatatan kas dan iuran,
+    jadi selalu sama dengan yang dilihat pengurus di menu kelas.
+  </p>
+</main>
+
+<!-- ============ Pop-up rincian tiap kartu angka ============ -->
+<!-- 1. Saldo kas -->
+<div class="lp-modal" id="modal-saldo" role="dialog" aria-modal="true" aria-labelledby="modal-saldo-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Rekap Keuangan</p>
+        <h2 class="lp-modal__title" id="modal-saldo-title">Rincian Saldo Kas</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <p class="lp-modal__subjudul">Dari mana saldo ini berasal</p>
+      <ul class="lp-rows">
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Setoran anggota</span></span>
+          <span class="lp-rows__value lp-rows__value--in"><%= rupiah(total.setoran) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Pemasukan lain (arus kas)</span></span>
+          <span class="lp-rows__value lp-rows__value--in"><%= rupiah(total.kasMasuk) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Pengeluaran</span></span>
+          <span class="lp-rows__value lp-rows__value--out">−<%= rupiah(total.keluar) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main">
+            <span class="lp-rows__title"><strong>Saldo berjalan</strong></span>
+            <span class="lp-rows__meta">setoran + pemasukan − pengeluaran</span>
+          </span>
+          <span class="lp-rows__value <%= total.saldo >= 0 ? 'lp-rows__value--in' : 'lp-rows__value--out' %>"><%= rupiah(total.saldo) %></span>
+        </li>
+      </ul>
+
+      <% const mutasiTerbaru = [...mutasiMasuk, ...mutasiKeluar].sort((a, b) => (a.transacted_on < b.transacted_on ? 1 : -1)).slice(0, 10); %>
+      <% if (mutasiTerbaru.length) { %>
+        <div class="lp-riwayat__grup">
+          <p class="lp-modal__subjudul">10 mutasi terakhir</p>
+          <ul class="lp-rows">
+            <% mutasiTerbaru.forEach(function (t) { %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main">
+                  <span class="lp-rows__title"><%= tanggalSlash(t.transacted_on) %> · <%= ringkas(t.category, 18) %></span>
+                  <% if (t.note) { %><span class="lp-rows__meta"><%= ringkas(t.note, 40) %></span><% } %>
+                </span>
+                <span class="lp-rows__value <%= t.type === 'in' ? 'lp-rows__value--in' : 'lp-rows__value--out' %>">
+                  <%= t.type === 'in' ? '+' : '−' %><%= rupiah(t.amount) %>
+                </span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Total masuk -->
+<div class="lp-modal" id="modal-masuk" role="dialog" aria-modal="true" aria-labelledby="modal-masuk-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Rekap Keuangan</p>
+        <h2 class="lp-modal__title" id="modal-masuk-title">Rincian Total Masuk</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <ul class="lp-rows">
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Setoran anggota</span></span>
+          <span class="lp-rows__value lp-rows__value--in"><%= rupiah(total.setoran) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Pemasukan lain</span></span>
+          <span class="lp-rows__value lp-rows__value--in"><%= rupiah(total.kasMasuk) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main">
+            <span class="lp-rows__title"><strong>Total masuk</strong></span>
+            <span class="lp-rows__meta">Bulan ini <%= rupiah(bulanIni.masuk) %></span>
+          </span>
+          <span class="lp-rows__value lp-rows__value--in"><%= rupiah(total.masuk) %></span>
+        </li>
+      </ul>
+
+      <% if (kategoriMasuk.length) { %>
+        <div class="lp-riwayat__grup">
+          <p class="lp-modal__subjudul">Pemasukan bulan ini per kategori</p>
+          <ul class="lp-rows">
+            <% kategoriMasuk.forEach(function (c) { %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main"><span class="lp-rows__title"><%= c.label %></span></span>
+                <span class="lp-rows__value lp-rows__value--in"><%= rupiah(c.total) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <% if (setoranTerbaru.length) { %>
+        <div class="lp-riwayat__grup">
+          <p class="lp-modal__subjudul">Setoran anggota terbaru (<%= setoranTerbaru.length %>)</p>
+          <ul class="lp-rows">
+            <% setoranTerbaru.forEach(function (p) { %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main">
+                  <span class="lp-rows__title uppercase"><%= ringkas(p.member_name, 28) %></span>
+                  <span class="lp-rows__meta"><%= tanggalSlash(p.paid_on) %><%= p.transfer_via ? ' · ' + ringkas(p.transfer_via, 22) : '' %></span>
+                </span>
+                <span class="lp-rows__value lp-rows__value--in"><%= rupiah(p.amount) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <% if (mutasiMasuk.length) { %>
+        <div class="lp-riwayat__grup">
+          <p class="lp-modal__subjudul">Pemasukan lain dari arus kas (<%= mutasiMasuk.length %>)</p>
+          <ul class="lp-rows">
+            <% mutasiMasuk.forEach(function (t) { %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main">
+                  <span class="lp-rows__title"><%= tanggalSlash(t.transacted_on) %> · <%= ringkas(t.category, 18) %></span>
+                  <% if (t.note) { %><span class="lp-rows__meta"><%= ringkas(t.note, 40) %></span><% } %>
+                </span>
+                <span class="lp-rows__value lp-rows__value--in">+<%= rupiah(t.amount) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Total keluar -->
+<div class="lp-modal" id="modal-keluar" role="dialog" aria-modal="true" aria-labelledby="modal-keluar-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Rekap Keuangan</p>
+        <h2 class="lp-modal__title" id="modal-keluar-title">Rincian Total Keluar</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <ul class="lp-rows">
+        <li class="lp-rows__item">
+          <span class="lp-rows__main">
+            <span class="lp-rows__title"><strong>Total keluar</strong></span>
+            <span class="lp-rows__meta">Bulan ini <%= rupiah(bulanIni.keluar) %></span>
+          </span>
+          <span class="lp-rows__value lp-rows__value--out">−<%= rupiah(total.keluar) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main">
+            <span class="lp-rows__title">Arus bersih bulan ini</span>
+            <span class="lp-rows__meta">masuk dikurangi keluar</span>
+          </span>
+          <span class="lp-rows__value <%= bulanIni.masuk - bulanIni.keluar >= 0 ? 'lp-rows__value--in' : 'lp-rows__value--out' %>">
+            <%= rupiah(bulanIni.masuk - bulanIni.keluar) %>
+          </span>
+        </li>
+      </ul>
+
+      <% if (kategoriKeluar.length) { %>
+        <div class="lp-riwayat__grup">
+          <p class="lp-modal__subjudul">Pengeluaran bulan ini per kategori</p>
+          <ul class="lp-rows">
+            <% kategoriKeluar.forEach(function (c) { %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main"><span class="lp-rows__title"><%= c.label %></span></span>
+                <span class="lp-rows__value lp-rows__value--out">−<%= rupiah(c.total) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <% if (mutasiKeluar.length) { %>
+        <div class="lp-riwayat__grup">
+          <p class="lp-modal__subjudul">Daftar pengeluaran (<%= mutasiKeluar.length %>)</p>
+          <ul class="lp-rows">
+            <% mutasiKeluar.forEach(function (t) { %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main">
+                  <span class="lp-rows__title"><%= tanggalSlash(t.transacted_on) %> · <%= ringkas(t.category, 18) %></span>
+                  <% if (t.note) { %><span class="lp-rows__meta"><%= ringkas(t.note, 40) %></span><% } %>
+                </span>
+                <span class="lp-rows__value lp-rows__value--out">−<%= rupiah(t.amount) %></span>
+              </li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } else { %>
+        <p class="lp-panel__empty">Belum ada pengeluaran yang tercatat.</p>
+      <% } %>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. Iuran belum lunas -->
+<div class="lp-modal" id="modal-tunggakan" role="dialog" aria-modal="true" aria-labelledby="modal-tunggakan-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Rekap Keuangan</p>
+        <h2 class="lp-modal__title" id="modal-tunggakan-title">Rincian Iuran Belum Lunas</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <% if (!tunggakan.length) { %>
+        <p class="lp-panel__empty">Semua iuran anggota sudah lunas.</p>
+      <% } else { %>
+        <p class="lp-modal__subjudul"><%= tunggakan.length %> anggota · total <%= rupiah(sorotan.dues_outstanding_total) %></p>
+        <ul class="lp-rows">
+          <% tunggakan.forEach(function (d) { %>
+            <li class="lp-rows__item">
+              <span class="lp-rows__main">
+                <span class="lp-rows__title uppercase"><%= d.member_name %></span>
+                <span class="lp-rows__meta"><%= d.periods > 1 ? d.periods + ' periode tertunda' : 'periode ' + (d.period || '—') %></span>
+              </span>
+              <span class="lp-rows__value lp-rows__value--out">sisa <%= rupiah(d.sisa) %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Rebutan belum dibayar -->
+<div class="lp-modal" id="modal-rebutan" role="dialog" aria-modal="true" aria-labelledby="modal-rebutan-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Rekap Keuangan</p>
+        <h2 class="lp-modal__title" id="modal-rebutan-title">Rincian Rebutan Belum Dibayar</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <% if (!rebutan.length) { %>
+        <p class="lp-panel__empty">Tidak ada rebutan yang belum lunas.</p>
+      <% } else { %>
+        <% rebutan.forEach(function (e) { %>
+          <div class="lp-riwayat__grup">
+            <p class="lp-modal__subjudul"><%= kapital(e.title) %> · <%= tanggalSlash(e.spent_on) %></p>
+            <ul class="lp-rows">
+              <li class="lp-rows__item">
+                <span class="lp-rows__main"><span class="lp-rows__title">Total rebutan</span></span>
+                <span class="lp-rows__value"><%= rupiah(e.total_amount) %></span>
+              </li>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main"><span class="lp-rows__title">Sudah dibayar</span></span>
+                <span class="lp-rows__value lp-rows__value--in"><%= rupiah(e.total_paid) %></span>
+              </li>
+              <% e.shares.filter(function (s) { return s.paid_amount < s.amount; }).forEach(function (s) { %>
+                <li class="lp-rows__item">
+                  <span class="lp-rows__main">
+                    <span class="lp-rows__title uppercase"><%= s.member_name %></span>
+                    <span class="lp-rows__meta">porsi <%= rupiah(s.amount) %> · dibayar <%= rupiah(s.paid_amount) %></span>
+                  </span>
+                  <span class="lp-rows__value lp-rows__value--out">sisa <%= rupiah(s.amount - s.paid_amount) %></span>
+                </li>
+              <% }) %>
+              <li class="lp-rows__item">
+                <span class="lp-rows__main"><span class="lp-rows__title"><strong>Sisa belum dibayar</strong></span></span>
+                <span class="lp-rows__value lp-rows__value--out">−<%= rupiah(e.outstanding) %></span>
+              </li>
+            </ul>
+          </div>
+        <% }) %>
+      <% } %>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Progres iuran -->
+<div class="lp-modal" id="modal-progres" role="dialog" aria-modal="true" aria-labelledby="modal-progres-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Rekap Keuangan</p>
+        <h2 class="lp-modal__title" id="modal-progres-title">Rincian Progres Iuran</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <ul class="lp-rows">
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Total target</span></span>
+          <span class="lp-rows__value"><%= rupiah(totalTarget) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main"><span class="lp-rows__title">Total terbayar</span></span>
+          <span class="lp-rows__value lp-rows__value--in"><%= rupiah(totalTerbayar) %></span>
+        </li>
+        <li class="lp-rows__item">
+          <span class="lp-rows__main">
+            <span class="lp-rows__title"><strong>Progres</strong></span>
+            <span class="lp-rows__meta"><%= anggota.length %> anggota · <%= persenIuran %>%</span>
+          </span>
+          <span class="lp-rows__value lp-rows__value--in"><%= persenIuran %>%</span>
+        </li>
+      </ul>
+
+      <div class="lp-riwayat__grup">
+        <p class="lp-modal__subjudul">Per anggota</p>
+        <div class="lp-table-wrap">
+          <table class="lp-table lp-table--rekap">
+            <thead>
+              <tr>
+                <th scope="col">Nama</th>
+                <th scope="col" class="lp-table__num">Target</th>
+                <th scope="col" class="lp-table__num">Terbayar</th>
+                <th scope="col" class="lp-table__num">Sisa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% anggota.forEach(function (m) {
+                   const sisa = Math.max(0, m.target - (m.terbayar || 0));
+               %>
+                <tr>
+                  <th scope="row" class="lp-table__name"><%= kapital(m.name) %></th>
+                  <td class="lp-table__num"><%= m.target.toLocaleString('id-ID') %></td>
+                  <td class="lp-table__num lp-table__num--good"><%= Number(m.terbayar || 0).toLocaleString('id-ID') %></td>
+                  <td class="lp-table__num <%= sisa > 0 ? 'lp-table__num--warn' : '' %>"><%= sisa.toLocaleString('id-ID') %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<%- include('partials/lp-foot') %>

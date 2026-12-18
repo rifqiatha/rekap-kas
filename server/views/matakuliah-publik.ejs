@@ -1,0 +1,463 @@
+<%- include('partials/lp-head', { judulHalaman: 'Matakuliah: ' + course.subject }) %>
+<%- include('partials/lp-header') %>
+
+<% if (typeof groups === 'undefined') { var groups = []; } %>
+
+<main>
+  <!-- ============ Course Header ============ -->
+  <section class="lp-shell lp-section lp-section--hero">
+    <div class="lp-hero__meta">
+      <span class="lp-badge lp-badge--primary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>
+        <%= semester ? (semester.title || 'Semester ' + semester.number) : 'Semester' %>
+      </span>
+    </div>
+    <h1 class="lp-hero__title"><%= course.subject %></h1>
+    <p class="lp-hero__sub">
+      <% if (course.code) { %>
+        <span class="lp-badge lp-badge--outline">Kode: <%= course.code %></span>
+      <% } %>
+      <% if (course.sks) { %>
+        <span class="lp-badge lp-badge--outline"><%= course.sks %> SKS</span>
+      <% } %>
+    </p>
+    <div class="lp-hero__info">
+      <div class="lp-info">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <span><%= course.lecturer || 'Dosen belum diatur' %></span>
+      </div>
+      <div class="lp-info">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span><%= course.room || 'Ruangan belum diatur' %></span>
+      </div>
+      <div class="lp-info">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        <span><%= days[course.day_of_week] %>, <%= String(course.starts_at).slice(0, 5) %>–<%= String(course.ends_at).slice(0, 5) %></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Tugas ============ -->
+  <section class="lp-shell lp-section">
+    <header class="lp-section__head">
+      <h2 class="lp-section__title" data-section-open="all-tasks" style="cursor: pointer;" aria-label="Lihat semua tugas">
+        Tugas & Assignment
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.5rem; opacity: 0.6;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/></svg>
+      </h2>
+    </header>
+
+    <% const allAssignments = upcoming.concat(past).concat(done); %>
+    <% if (!allAssignments.length) { %>
+      <div class="lp-empty">
+        <p style="margin:0 0 0.5rem; font-size:1.125rem; font-weight:600; color:var(--text-2);">Belum ada tugas</p>
+        <p style="margin:0;">Tugas untuk matakuliah ini akan muncul di sini saat ditambahkan.</p>
+      </div>
+    <% } else { %>
+      <div class="lp-tasks">
+        <% if (upcoming.length) { %>
+          <h3 class="lp-subsection">Mendatang (<%= upcoming.length %>)</h3>
+          <ul class="lp-task-list">
+            <% upcoming.forEach(function (a) { %>
+              <li class="lp-task lp-task--upcoming">
+                <button type="button" class="lp-task__main" data-task-open="task-<%= a.id %>" aria-label="Lihat detail tugas: <%= kapital(a.title) %>">
+                  <div class="lp-task__title"><%= kapital(a.title) %></div>
+                  <div class="lp-task__meta">
+                    <span><%= a.due_at ? tanggal(a.due_at) + (a.due_time ? ' ' + String(a.due_time).slice(0, 5) : '') : 'Tanpa tenggat' %></span>
+                    <% if (a.note_count) { %>
+                      <span class="lp-task__note-count"><%= a.note_count %> catatan</span>
+                    <% } %>
+                  </div>
+                </a>
+                <span class="lp-status lp-status--pending">Belum</span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+
+        <% if (past.length) { %>
+          <h3 class="lp-subsection">Lewat Tenggat (<%= past.length %>)</h3>
+          <ul class="lp-task-list">
+            <% past.forEach(function (a) { %>
+              <li class="lp-task lp-task--overdue">
+                <button type="button" class="lp-task__main" data-task-open="task-<%= a.id %>" aria-label="Lihat detail tugas: <%= kapital(a.title) %>">
+                  <div class="lp-task__title"><%= kapital(a.title) %></div>
+                  <div class="lp-task__meta">
+                    <span><%= tanggal(a.due_at) %><%= a.due_time ? ' ' + String(a.due_time).slice(0, 5) : '' %></span>
+                  </div>
+                </button>
+                <span class="lp-status lp-status--overdue">Lewat</span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+
+        <% if (done.length) { %>
+          <h3 class="lp-subsection">Selesai (<%= done.length %>)</h3>
+          <ul class="lp-task-list">
+            <% done.forEach(function (a) { %>
+              <li class="lp-task lp-task--done">
+                <button type="button" class="lp-task__main" data-task-open="task-<%= a.id %>" aria-label="Lihat detail tugas: <%= kapital(a.title) %>">
+                  <div class="lp-task__title"><%= kapital(a.title) %></div>
+                  <div class="lp-task__meta">
+                    <span><%= a.due_at ? tanggal(a.due_at) : 'Tanpa tenggat' %></span>
+                  </div>
+                </button>
+                <span class="lp-status lp-status--done">Selesai</span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </div>
+    <% } %>
+  </section>
+
+  <!-- ============ Catatan Kelas ============ -->
+  <section class="lp-shell lp-section">
+    <header class="lp-section__head">
+      <h2 class="lp-section__title" data-section-open="all-notes" style="cursor: pointer;" aria-label="Lihat semua catatan">
+        Semua Catatan (<%= notes.length %>)
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.5rem; opacity: 0.6;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+      </h2>
+    </header>
+
+    <% if (!notes.length) { %>
+      <div class="lp-empty">
+        <p style="margin:0 0 0.5rem; font-size:1.125rem; font-weight:600; color:var(--text-2);">Belum ada catatan</p>
+        <p style="margin:0;">Catatan untuk matakuliah ini akan muncul di sini.</p>
+      </div>
+    <% } else { %>
+      <div class="lp-notes">
+        <% notes.forEach(function (n) { %>
+          <article class="lp-note">
+            <header class="lp-note__head">
+              <h3 class="lp-note__title"><%= kapital(n.title) %><% if (n.is_pinned) { %> <span class="lp-badge lp-badge--pin">Disematkan</span><% } %></h3>
+              <span class="lp-note__date"><%= tanggal(n.noted_on || n.created_at) %></span>
+            </header>
+            <% if (n.body) { %>
+              <div class="lp-note__body"><%= n.body %></div>
+            <% } %>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <!-- ============ Kelompok ============ -->
+  <% if (groups && groups.length) { %>
+  <section class="lp-shell lp-section">
+    <header class="lp-section__head">
+      <h2 class="lp-section__title">Kelompok Kerja (<%= groups.length %>)</h2>
+    </header>
+    <div class="lp-notes">
+      <% groups.forEach(function (g) { %>
+        <article class="lp-note">
+          <p class="lp-note__title">Kelompok <%= g.group_number %><% if (g.title) { %> — <%= g.title %><% } %></p>
+          <p class="lp-note__meta"><%= (g.member_names || []).join(', ') || 'Tanpa anggota' %></p>
+          <% if (g.note) { %><p class="lp-note__body"><%= g.note %></p><% } %>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+  <% } %>
+
+  <!-- ============ Agenda / Acara ============ -->
+  <section class="lp-shell lp-section">
+    <header class="lp-section__head">
+      <h2 class="lp-section__title" data-section-open="all-events" style="cursor: pointer;" aria-label="Lihat semua agenda">
+        Agenda Mendatang (<%= events.length %>)
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.5rem; opacity: 0.6;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </h2>
+    </header>
+
+    <% if (!events.length) { %>
+      <div class="lp-empty">
+        <p style="margin:0 0 0.5rem; font-size:1.125rem; font-weight:600; color:var(--text-2);">Belum ada agenda</p>
+        <p style="margin:0;">Acara untuk matakuliah ini akan muncul di sini.</p>
+      </div>
+    <% } else { %>
+      <ul class="lp-events">
+        <% events.forEach(function (e) { %>
+          <li class="lp-event">
+            <div class="lp-event__content">
+              <h3 class="lp-event__title"><%= kapital(e.title) %></h3>
+              <p class="lp-event__desc"><%= e.description || '' %></p>
+            </div>
+            <div class="lp-event__meta">
+              <span class="lp-event__kind lp-badge lp-badge--<%= e.kind %>"><%= e.kind %></span>
+              <span class="lp-event__date"><%= tanggal(e.starts_on) %><%= e.starts_at ? ' ' + String(e.starts_at).slice(0, 5) : '' %></span>
+              <% if (e.room) { %><span class="lp-event__room">📍 <%= e.room %></span><% } %>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</main>
+
+  <!-- ============ All Tasks Modal ============ -->
+  <dialog class="lp-modal" id="all-tasks" role="dialog" aria-modal="true" aria-labelledby="all-tasks-title">
+    <div class="lp-modal__panel" style="max-width: 90vw;">
+      <div class="lp-modal__head">
+        <h2 class="lp-modal__title" id="all-tasks-title">Semua Tugas (<%= allAssignments.length %>)</h2>
+        <button type="button" class="lp-modal__close" data-section-close aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="lp-modal__body" style="max-height: 70vh;">
+        <% if (!allAssignments.length) { %>
+          <p class="lp-empty">Belum ada tugas</p>
+        <% } else { %>
+          <ul class="lp-task-list">
+            <% allAssignments.forEach(function (a) { %>
+              <li class="lp-task lp-task--<%= a.status === 'selesai' ? 'done' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'overdue' : 'upcoming') %>">
+                <div class="lp-task__main">
+                  <div class="lp-task__title"><%= kapital(a.title) %></div>
+                  <div class="lp-task__meta">
+                    <span><%= a.due_at ? tanggal(a.due_at) + (a.due_time ? ' ' + String(a.due_time).slice(0, 5) : '') : 'Tanpa tenggat' %></span>
+                    <% if (a.note_count) { %><span class="lp-task__note-count"><%= a.note_count %> catatan</span><% } %>
+                  </div>
+                </div>
+                <span class="lp-status lp-status--<%= a.status === 'selesai' ? 'done' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'overdue' : 'pending') %>">
+                  <%= a.status === 'selesai' ? 'Selesai' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'Lewat Tenggat' : 'Belum') %>
+                </span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </div>
+      <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-section-close>Tutup</button></div>
+    </div>
+  </dialog>
+
+  <!-- ============ All Notes Modal ============ -->
+  <dialog class="lp-modal" id="all-notes" role="dialog" aria-modal="true" aria-labelledby="all-notes-title">
+    <div class="lp-modal__panel" style="max-width: 90vw;">
+      <div class="lp-modal__head">
+        <h2 class="lp-modal__title" id="all-notes-title">Semua Catatan (<%= notes.length %>)</h2>
+        <button type="button" class="lp-modal__close" data-section-close aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="lp-modal__body" style="max-height: 70vh;">
+        <% if (!notes.length) { %>
+          <p class="lp-empty">Belum ada catatan</p>
+        <% } else { %>
+          <div class="lp-notes">
+            <% notes.forEach(function (n) { %>
+              <article class="lp-note">
+                <header class="lp-note__head">
+                  <h3 class="lp-note__title"><%= kapital(n.title) %><% if (n.is_pinned) { %> <span class="lp-badge lp-badge--pin">Disematkan</span><% } %></h3>
+                  <span class="lp-note__date"><%= tanggal(n.noted_on || n.created_at) %></span>
+                </header>
+                <% if (n.body) { %><div class="lp-note__body"><%= n.body %></div><% } %>
+              </article>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+      <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-section-close>Tutup</button></div>
+    </div>
+  </dialog>
+
+  <!-- ============ All Events Modal ============ -->
+  <dialog class="lp-modal" id="all-events" role="dialog" aria-modal="true" aria-labelledby="all-events-title">
+    <div class="lp-modal__panel" style="max-width: 90vw;">
+      <div class="lp-modal__head">
+        <h2 class="lp-modal__title" id="all-events-title">Agenda Mendatang (<%= events.length %>)</h2>
+        <button type="button" class="lp-modal__close" data-section-close aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="lp-modal__body" style="max-height: 70vh;">
+        <% if (!events.length) { %>
+          <p class="lp-empty">Belum ada agenda</p>
+        <% } else { %>
+          <ul class="lp-events">
+            <% events.forEach(function (e) { %>
+              <li class="lp-event">
+                <div class="lp-event__content">
+                  <h3 class="lp-event__title"><%= kapital(e.title) %></h3>
+                  <p class="lp-event__desc"><%= e.description || '' %></p>
+                </div>
+                <div class="lp-event__meta">
+                  <span class="lp-event__kind lp-badge lp-badge--<%= e.kind %>"><%= e.kind %></span>
+                  <span class="lp-event__date"><%= tanggal(e.starts_on) %><%= e.starts_at ? ' ' + String(e.starts_at).slice(0, 5) : '' %></span>
+                  <% if (e.room) { %><span class="lp-event__room">📍 <%= e.room %></span><% } %>
+                </div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </div>
+      <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-section-close>Tutup</button></div>
+    </div>
+  </dialog>
+
+  <!-- ============ Task Detail Modals ============ -->
+  <% allAssignments.forEach(function (a) { %>
+<dialog class="lp-modal" id="task-<%= a.id %>" role="dialog" aria-modal="true" aria-labelledby="task-title-<%= a.id %>">
+  <div class="lp-modal__panel">
+    <div class="lp-modal__head">
+      <div>
+        <h2 class="lp-modal__title" id="task-title-<%= a.id %>"><%= kapital(a.title) %></h2>
+        <span class="lp-status lp-status--<%= a.status === 'selesai' ? 'done' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'overdue' : 'pending') %>">
+          <%= a.status === 'selesai' ? 'Selesai' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'Lewat Tenggat' : 'Belum') %>
+        </span>
+      </div>
+      <button type="button" class="lp-modal__close" data-task-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="lp-modal__body">
+      <dl class="lp-task-detail">
+        <div class="lp-task-detail__field">
+          <dt>Deskripsi</dt>
+          <dd><%= a.description || 'Tidak ada deskripsi' %></dd>
+        </div>
+        <div class="lp-task-detail__field">
+          <dt>Tenggat</dt>
+          <dd>
+            <% if (a.due_at) { %>
+              <%= tanggal(a.due_at) %><%= a.due_time ? ' · ' + String(a.due_time).slice(0, 5) : '' %>
+            <% } else { %>
+              Tidak ada tenggat
+            <% } %>
+          </dd>
+        </div>
+        <div class="lp-task-detail__field">
+          <dt>Status</dt>
+          <dd>
+            <span class="lp-status lp-status--<%= a.status === 'selesai' ? 'done' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'overdue' : 'pending') %>">
+              <%= a.status === 'selesai' ? 'Selesai' : (a.due_at && new Date(a.due_at) < new Date(today) && a.status !== 'selesai' ? 'Lewat Tenggat' : 'Belum') %>
+            </span>
+          </dd>
+        </div>
+        <% if (a.course_id) { %>
+          <div class="lp-task-detail__field">
+            <dt>Matakuliah</dt>
+            <dd><%= a.course_subject || 'Matakuliah tidak diketahui' %></dd>
+          </div>
+        <% } %>
+        <div class="lp-task-detail__field">
+          <dt>Dibuat</dt>
+          <dd><%= tanggal(a.created_at) %></dd>
+        </div>
+        <% if (a.description) { %>
+          <div class="lp-task-detail__field">
+            <dt>Catatan</dt>
+            <dd class="whitespace-pre-wrap"><%= a.description %></dd>
+          </div>
+        <% } %>
+      </dl>
+    </div>
+
+    <div class="lp-modal__foot">
+      <button type="button" class="lp-btn lp-btn--ghost" data-task-close>Tutup</button>
+    </div>
+  </div>
+</dialog>
+  <% }) %>
+
+<script>
+  /* Generic Modal Handler for Section Modals (all-tasks, all-notes, all-events) */
+  (function () {
+    var sectionModals = ['all-tasks', 'all-notes', 'all-events'];
+    var openers = document.querySelectorAll('[data-section-open]');
+    var closers = document.querySelectorAll('[data-section-close]');
+
+    function open(id) {
+      var modal = document.getElementById(id);
+      if (!modal) return;
+      modal.showModal();
+      document.body.style.overflow = 'hidden';
+    }
+
+    function close(modal) {
+      modal.close();
+      document.body.style.overflow = '';
+    }
+
+    openers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-section-open');
+        open(id);
+      });
+    });
+
+    closers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var modal = btn.closest('dialog');
+        if (modal) close(modal);
+      });
+    });
+
+    ['all-tasks', 'all-notes', 'all-events'].forEach(function (id) {
+      var modal = document.getElementById(id);
+      if (modal) {
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) close(modal);
+        });
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        var openModal = document.querySelector('dialog[open]');
+        if (openModal && ['all-tasks', 'all-notes', 'all-events'].includes(openModal.id)) {
+          close(openModal);
+        }
+      }
+    });
+  })();
+
+  /* Task Detail Modal */
+  (function () {
+    var modals = document.querySelectorAll('[id^="task-"]');
+    var openers = document.querySelectorAll('[data-task-open]');
+    var closers = document.querySelectorAll('[data-task-close]');
+
+    function open(id) {
+      var modal = document.getElementById('task-' + id);
+      if (!modal) return;
+      modal.showModal();
+      document.body.style.overflow = 'hidden';
+    }
+
+    function close(modal) {
+      modal.close();
+      document.body.style.overflow = '';
+    }
+
+    openers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-task-open').replace('task-', '');
+        open(id);
+      });
+    });
+
+    closers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var modal = btn.closest('dialog');
+        if (modal) close(modal);
+      });
+    });
+
+    modals.forEach(function (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) close(modal);
+      });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        var openModal = document.querySelector('dialog[open]');
+        if (openModal && openModal.id.startsWith('task-')) {
+          close(openModal);
+        }
+      }
+    });
+  })();
+</script>
+
+<%- include('partials/lp-foot') %>

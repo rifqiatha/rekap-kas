@@ -1,0 +1,415 @@
+<%- include('partials/lp-head', { judulHalaman: 'Rekapan Kelas' }) %>
+<%- include('partials/lp-header') %>
+
+<%
+  if (typeof kapital !== 'function') {
+    var kapital = function (teks) {
+      return String(teks ?? '').replace(/(^|[\s(\-–—/])([a-zà-öø-ÿ])/g, (m, s, h) => s + h.toUpperCase());
+    };
+  }
+  const namaHari = DAYS || ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const totalRiwayat = riwayatTugas.length + riwayatCatatan.length + riwayatAgenda.length;
+%>
+
+<main class="lp-shell lp-page">
+  <div class="lp-page__head">
+    <p class="lp-eyebrow">Kegiatan Kelas</p>
+    <h1 class="lp-section__title">Ringkasan Kegiatan Kelas</h1>
+    <p class="lp-section__desc"><%= semesterName %></p>
+  </div>
+
+  <!-- Angka ringkas — tiap kartu bisa diklik untuk melihat daftar lengkapnya.
+       Baris pertama: data aktif. Baris kedua: catatan, agenda, dan riwayat. -->
+  <div class="lp-kpi lp-kpi--6">
+    <button type="button" class="lp-kpi__card lp-kpi__card--action" data-lp-modal-open="modal-matkul" aria-label="Lihat semua mata kuliah semester ini">
+      <span class="lp-kpi__label">Mata Kuliah Semester Ini</span>
+      <span class="lp-kpi__value"><%= semuaMatkul.length %></span>
+      <span class="lp-kpi__note"><%= jadwalHariIni.length %> kelas hari ini</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action" data-lp-modal-open="modal-tugas-belum" aria-label="Lihat semua tugas yang belum selesai">
+      <span class="lp-kpi__label">Tugas Belum Selesai</span>
+      <span class="lp-kpi__value lp-kpi__value--warn"><%= semuaTugasBelum.length %></span>
+      <span class="lp-kpi__note"><%= tugas.overdue %> lewat tenggat</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action" data-lp-modal-open="modal-tugas-selesai" aria-label="Lihat semua tugas yang sudah selesai">
+      <span class="lp-kpi__label">Sudah Selesai</span>
+      <span class="lp-kpi__value lp-kpi__value--good"><%= tugas.done %></span>
+      <span class="lp-kpi__note">dari <%= tugas.total %> tugas</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action" data-lp-modal-open="modal-catatan" aria-label="Lihat semua catatan kelas">
+      <span class="lp-kpi__label">Catatan Kelas</span>
+      <span class="lp-kpi__value"><%= semuaCatatan.length %></span>
+      <span class="lp-kpi__note">lintas mata kuliah</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action" data-lp-modal-open="modal-agenda" aria-label="Lihat semua agenda mendatang">
+      <span class="lp-kpi__label">Agenda Mendatang</span>
+      <span class="lp-kpi__value"><%= semuaAgenda.length %></span>
+      <span class="lp-kpi__note">kegiatan terjadwal</span>
+    </button>
+    <button type="button" class="lp-kpi__card lp-kpi__card--action lp-kpi__card--muted" data-lp-modal-open="modal-riwayat" aria-label="Lihat riwayat yang sudah lewat lebih dari <%= riwayatHari %> hari">
+      <span class="lp-kpi__label">Riwayat</span>
+      <span class="lp-kpi__value"><%= totalRiwayat %></span>
+      <span class="lp-kpi__note">lewat &gt; <%= riwayatHari %> hari</span>
+    </button>
+  </div>
+
+  <div class="lp-split">
+    <!-- Jadwal hari ini -->
+    <section class="lp-panel">
+      <header class="lp-panel__head">
+        <h2 class="lp-panel__title">Jadwal hari ini</h2>
+        <% if (jadwalHariIni.length) { %>
+          <span class="lp-panel__note"><%= namaHari[new Date().getDay()] %></span>
+        <% } %>
+      </header>
+      <% if (!jadwalHariIni.length) { %>
+        <p class="lp-panel__empty">Tidak ada kelas hari ini. Nikmati akhir pekan.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% jadwalHariIni.forEach(function (c) { %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= kapital(c.subject) %></p>
+                <p class="lp-rows__meta"><%= jam(c.starts_at) %>&ndash;<%= jam(c.ends_at) %> <%= c.room ? '· ' + c.room : '' %></p>
+              </div>
+              <span class="lp-rows__tag"><%= c.lecturer ? 'Dosen' : 'Kelas' %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <!-- Tugas terdekat -->
+    <section class="lp-panel">
+      <header class="lp-panel__head">
+        <h2 class="lp-panel__title">Tugas terdekat</h2>
+      </header>
+      <% if (!tugasDekatan.length) { %>
+        <p class="lp-panel__empty">Tidak ada tugas yang menunggu. Semua beres.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% tugasDekatan.forEach(function (t) { %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= t.title %></p>
+                <p class="lp-rows__meta"><%= t.subject || 'Umum' %> &middot; <%= t.note_count || 0 %> catatan</p>
+              </div>
+              <span class="lp-rows__date"><%= tanggalPendek(t.due_at) %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+
+  <div class="lp-split">
+    <!-- Tugas terlambat -->
+    <section class="lp-panel">
+      <header class="lp-panel__head">
+        <h2 class="lp-panel__title lp-panel__title--warn">Terlambat &amp; belum dikerjakan</h2>
+      </header>
+      <% if (!tugasTerlambat.length) { %>
+        <p class="lp-panel__empty">Tidak ada tugas yang lewat tenggat. Pertahankan.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% tugasTerlambat.forEach(function (t) { %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= t.title %></p>
+                <p class="lp-rows__meta"><%= t.subject || 'Umum' %></p>
+              </div>
+              <span class="lp-rows__tag lp-rows__tag--warn">Terlambat</span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <!-- Agenda mendatang -->
+    <section class="lp-panel">
+      <header class="lp-panel__head">
+        <h2 class="lp-panel__title">Agenda mendatang</h2>
+      </header>
+      <% if (!agendaMendatang.length) { %>
+        <p class="lp-panel__empty">Belum ada agenda yang dijadwalkan.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% agendaMendatang.forEach(function (e) { const w = pecahWaktu(e.starts_at || e.starts_on); const sudahLewat = e.starts_on < hariIni; %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= kapital(e.title) %></p>
+                <p class="lp-rows__meta"><%= e.course_subject || e.room || 'Kegiatan kelas' %></p>
+              </div>
+              <% if (sudahLewat) { %>
+                <span class="lp-rows__tag lp-rows__tag--warn">Sudah lewat</span>
+              <% } %>
+              <span class="lp-rows__date"><%= w.tanggal %><%= w.jam ? ' · ' + w.jam : '' %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+
+  <!-- Catatan terbaru -->
+  <section class="lp-panel lp-panel--flush">
+    <header class="lp-panel__head">
+      <h2 class="lp-panel__title">Catatan kelas terbaru</h2>
+    </header>
+    <% if (!catatan.length) { %>
+      <p class="lp-panel__empty">Belum ada catatan kelas.</p>
+    <% } else { %>
+      <div class="lp-notes">
+        <% catatan.forEach(function (n) { %>
+          <article class="lp-note">
+            <p class="lp-note__title"><%= kapital(n.title) %></p>
+            <p class="lp-note__meta"><%= n.course_subject || 'Umum' %> &middot; <%= tanggalPendek(n.noted_on || (n.created_at || '').slice(0, 10)) %></p>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+</main>
+
+<!-- ============ Modal: Mata Kuliah ============ -->
+<div class="lp-modal" id="modal-matkul" role="dialog" aria-modal="true" aria-labelledby="modal-matkul-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Kegiatan Kelas</p>
+        <h2 class="lp-modal__title" id="modal-matkul-title">Mata Kuliah Semester Ini (<%= semuaMatkul.length %>)</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="lp-modal__body">
+      <% if (!semuaMatkul.length) { %>
+        <p class="lp-empty">Belum ada mata kuliah pada semester ini.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% semuaMatkul.forEach(function (c) { %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= kapital(c.subject) %><% if (c.code) { %> <span class="lp-rows__meta">(<%= c.code %>)</span><% } %></p>
+                <p class="lp-rows__meta"><%= c.lecturer || 'Dosen belum diatur' %><%= c.room ? ' · ' + c.room : '' %></p>
+              </div>
+              <span class="lp-rows__date"><%= namaHari[c.day_of_week] %> &middot; <%= jam(c.starts_at) %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+    <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button></div>
+  </div>
+</div>
+
+<!-- ============ Modal: Tugas Belum Selesai ============ -->
+<div class="lp-modal" id="modal-tugas-belum" role="dialog" aria-modal="true" aria-labelledby="modal-tugas-belum-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Tugas</p>
+        <h2 class="lp-modal__title" id="modal-tugas-belum-title">Semua Tugas Belum Selesai (<%= semuaTugasBelum.length %>)</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="lp-modal__body">
+      <% if (!semuaTugasBelum.length) { %>
+        <p class="lp-empty">Tidak ada tugas yang menunggu. Semua beres.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% semuaTugasBelum.forEach(function (t) { const terlambat = t.due_at && t.due_at < hariIni; %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= t.title %></p>
+                <p class="lp-rows__meta"><%= t.subject || 'Umum' %> &middot; <%= t.note_count || 0 %> catatan</p>
+              </div>
+              <% if (!t.due_at) { %>
+                <span class="lp-rows__tag">Tanpa tenggat</span>
+              <% } else if (terlambat) { %>
+                <span class="lp-rows__tag lp-rows__tag--warn">Lewat <%= tanggalPendek(t.due_at) %></span>
+              <% } else { %>
+                <span class="lp-rows__date"><%= tanggalPendek(t.due_at) %></span>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+    <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button></div>
+  </div>
+</div>
+
+<!-- ============ Modal: Tugas Selesai ============ -->
+<div class="lp-modal" id="modal-tugas-selesai" role="dialog" aria-modal="true" aria-labelledby="modal-tugas-selesai-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Tugas</p>
+        <h2 class="lp-modal__title" id="modal-tugas-selesai-title">Tugas Sudah Selesai (<%= semuaTugasSelesai.length %>)</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="lp-modal__body">
+      <% if (!semuaTugasSelesai.length) { %>
+        <p class="lp-empty">Belum ada tugas yang ditandai selesai.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% semuaTugasSelesai.forEach(function (t) { %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= t.title %></p>
+                <p class="lp-rows__meta"><%= t.subject || 'Umum' %></p>
+              </div>
+              <span class="lp-rows__tag lp-rows__tag--good">Selesai<%= t.due_at ? ' · ' + tanggalPendek(t.due_at) : '' %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+    <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button></div>
+  </div>
+</div>
+
+<!-- ============ Modal: Agenda ============ -->
+<div class="lp-modal" id="modal-agenda" role="dialog" aria-modal="true" aria-labelledby="modal-agenda-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Agenda Kelas</p>
+        <h2 class="lp-modal__title" id="modal-agenda-title">Agenda Mendatang (<%= semuaAgenda.length %>)</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="lp-modal__body">
+      <% if (!semuaAgenda.length) { %>
+        <p class="lp-empty">Belum ada agenda yang dijadwalkan.</p>
+      <% } else { %>
+        <ul class="lp-rows">
+          <% semuaAgenda.forEach(function (e) { const w = pecahWaktu(e.starts_at || e.starts_on); %>
+            <li class="lp-rows__item">
+              <div>
+                <p class="lp-rows__title"><%= kapital(e.title) %></p>
+                <p class="lp-rows__meta"><%= e.course_subject || e.room || 'Kegiatan kelas' %><% if (e.description) { %> &middot; <%= e.description %><% } %></p>
+              </div>
+              <span class="lp-rows__date"><%= w.tanggal %><%= w.jam ? ' · ' + w.jam : '' %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+    <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button></div>
+  </div>
+</div>
+
+<!-- ============ Modal: Catatan ============ -->
+<div class="lp-modal" id="modal-catatan" role="dialog" aria-modal="true" aria-labelledby="modal-catatan-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Catatan Kelas</p>
+        <h2 class="lp-modal__title" id="modal-catatan-title">Semua Catatan Kelas (<%= semuaCatatan.length %>)</h2>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="lp-modal__body">
+      <% if (!semuaCatatan.length) { %>
+        <p class="lp-empty">Belum ada catatan kelas.</p>
+      <% } else { %>
+        <div class="lp-notes">
+          <% semuaCatatan.forEach(function (n) { %>
+            <article class="lp-note">
+              <p class="lp-note__title"><%= kapital(n.title) %><% if (n.is_pinned) { %> <span class="lp-rows__tag">Disematkan</span><% } %></p>
+              <p class="lp-note__meta"><%= n.course_subject || n.subject || 'Umum' %> &middot; <%= tanggalPendek(n.noted_on || n.created_at) %></p>
+              <% if (n.body) { %><p class="lp-note__body"><%= n.body %></p><% } %>
+            </article>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+    <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button></div>
+  </div>
+</div>
+
+<!-- ============ Modal: Riwayat ============ -->
+<div class="lp-modal" id="modal-riwayat" role="dialog" aria-modal="true" aria-labelledby="modal-riwayat-title">
+  <div class="lp-modal__panel lp-modal__panel--wide">
+    <div class="lp-modal__head">
+      <div>
+        <p class="lp-modal__eyebrow">Riwayat</p>
+        <h2 class="lp-modal__title" id="modal-riwayat-title">Riwayat Kelas (<%= totalRiwayat %>)</h2>
+        <p class="lp-modal__sub">Tugas, catatan, dan agenda yang sudah lewat lebih dari <%= riwayatHari %> hari.</p>
+      </div>
+      <button type="button" class="lp-modal__close" data-lp-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+    <div class="lp-modal__body">
+      <% if (!totalRiwayat) { %>
+        <p class="lp-empty">Belum ada riwayat. Tugas, catatan, dan agenda yang lewat lebih dari <%= riwayatHari %> hari akan muncul di sini.</p>
+      <% } else { %>
+
+        <% if (riwayatTugas.length) { %>
+          <section class="lp-riwayat__grup">
+            <h3 class="lp-modal__subjudul">Tugas belum selesai (<%= riwayatTugas.length %>)</h3>
+            <ul class="lp-rows">
+              <% riwayatTugas.forEach(function (t) { %>
+                <li class="lp-rows__item">
+                  <div>
+                    <p class="lp-rows__title"><%= t.title %></p>
+                    <p class="lp-rows__meta"><%= t.subject || 'Umum' %></p>
+                  </div>
+                  <span class="lp-rows__tag lp-rows__tag--warn">Lewat <%= tanggalPendek(t.due_at) %></span>
+                </li>
+              <% }) %>
+            </ul>
+          </section>
+        <% } %>
+
+        <% if (riwayatCatatan.length) { %>
+          <section class="lp-riwayat__grup">
+            <h3 class="lp-modal__subjudul">Catatan kelas (<%= riwayatCatatan.length %>)</h3>
+            <div class="lp-notes">
+              <% riwayatCatatan.forEach(function (n) { %>
+                <article class="lp-note">
+                  <p class="lp-note__title"><%= kapital(n.title) %></p>
+                  <p class="lp-note__meta"><%= n.course_subject || n.subject || 'Umum' %> &middot; <%= tanggalPendek(n.noted_on || n.created_at) %></p>
+                </article>
+              <% }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <% if (riwayatAgenda.length) { %>
+          <section class="lp-riwayat__grup">
+            <h3 class="lp-modal__subjudul">Agenda kelas (<%= riwayatAgenda.length %>)</h3>
+            <ul class="lp-rows">
+              <% riwayatAgenda.forEach(function (e) { const w = pecahWaktu(e.starts_at || e.starts_on); %>
+                <li class="lp-rows__item">
+                  <div>
+                    <p class="lp-rows__title"><%= kapital(e.title) %></p>
+                    <p class="lp-rows__meta"><%= e.course_subject || e.room || 'Kegiatan kelas' %></p>
+                  </div>
+                  <span class="lp-rows__date"><%= w.tanggal %></span>
+                </li>
+              <% }) %>
+            </ul>
+          </section>
+        <% } %>
+
+      <% } %>
+    </div>
+    <div class="lp-modal__foot"><button type="button" class="lp-btn lp-btn--ghost" data-lp-modal-close>Tutup</button></div>
+  </div>
+</div>
+
+<%- include('partials/lp-foot') %>

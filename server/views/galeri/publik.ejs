@@ -1,0 +1,208 @@
+<%- include('../partials/lp-head', { judulHalaman: 'Galeri Kenangan' }) %>
+<%- include('../partials/lp-header') %>
+
+<main class="lp-shell lp-page">
+  <div class="lp-page__head">
+    <p class="lp-eyebrow">Galeri Kenangan</p>
+    <h1 class="lp-section__title">Foto &amp; video bersama</h1>
+    <p class="lp-section__desc">
+      <% if (total > 0) { %>
+        <%= total %> kenangan yang dikumpulkan teman-teman kelas.
+      <% } else { %>
+        Belum ada kenangan yang diunggah.
+      <% } %>
+    </p>
+  </div>
+
+  <% if (!items.length) { %>
+    <div class="lp-empty">
+      <p style="margin:0 0 0.5rem; font-size:1.125rem; font-weight:600; color:var(--text-2);">Belum ada kenangan.</p>
+      <p style="margin:0;">
+        Foto dan video kegiatan kelas akan muncul di sini setelah pengurus mengunggahnya.
+      </p>
+    </div>
+  <% } else { %>
+
+    <div class="lp-galeri">
+      <% items.forEach(function (item) { %>
+        <% const _foto = (item.foto || [item]).map((f) => ({ src: '/public/' + f.file_path, kind: f.kind })); %>
+        <button type="button"
+                class="lp-shot"
+                data-lp-shot
+                data-title="<%= item.title || 'Kenangan' %>"
+                data-by="<%= item.uploader_name ? 'Oleh ' + item.uploader_name : '' %>"
+                data-date="<%= new Date(item.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) %>"
+                data-desc="<%= item.description || '' %>"
+                data-foto="<%= JSON.stringify(_foto) %>">
+          <span class="lp-shot__frame">
+            <% if (item.kind === 'video') { %>
+              <video src="/public/<%= item.file_path %>" muted preload="metadata" playsinline></video>
+              <span class="lp-shot__play" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20" /></svg>
+              </span>
+              <span class="lp-shot__badge">Video</span>
+            <% } else { %>
+              <img src="/public/<%= item.file_path %>" alt="<%= item.title || 'Kenangan' %>" loading="lazy" />
+            <% } %>
+            <% if (_foto.length > 1) { %>
+              <span class="lp-shot__count" aria-label="<%= _foto.length %> foto">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 10h18M7 3h10" /></svg>
+                <%= _foto.length %>
+              </span>
+            <% } %>
+          </span>
+          <span class="lp-shot__body">
+            <span class="lp-shot__title"><%= item.title || 'Tanpa judul' %></span>
+            <span class="lp-shot__meta">
+              <%= new Date(item.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) %>
+              <%= item.uploader_name ? ' · ' + item.uploader_name : '' %>
+            </span>
+          </span>
+        </button>
+      <% }) %>
+    </div>
+
+    <% if (totalPages > 1) { %>
+      <nav class="lp-pagination" aria-label="Halaman galeri">
+        <% if (page > 1) { %>
+          <a href="/galeri?halaman=<%= page - 1 %>" rel="prev">&larr; Sebelumnya</a>
+        <% } %>
+        <span>Halaman <%= page %> dari <%= totalPages %></span>
+        <% if (page < totalPages) { %>
+          <a href="/galeri?halaman=<%= page + 1 %>" rel="next">Berikutnya &rarr;</a>
+        <% } %>
+      </nav>
+    <% } %>
+  <% } %>
+</main>
+
+<%- include('../partials/lp-foot') %>
+
+<!-- ============ Penonton kenangan (lightbox) ============ -->
+<div class="lp-viewer" id="lp-viewer" role="dialog" aria-modal="true" aria-label="Penonton kenangan" hidden>
+  <button type="button" class="lp-viewer__close" data-lp-viewer-close aria-label="Tutup">&times;</button>
+  <button type="button" class="lp-viewer__nav lp-viewer__nav--prev" data-lp-viewer-prev aria-label="Sebelumnya">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+  </button>
+  <button type="button" class="lp-viewer__nav lp-viewer__nav--next" data-lp-viewer-next aria-label="Berikutnya">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+  </button>
+
+  <figure class="lp-viewer__figure">
+    <div class="lp-viewer__stage" data-lp-viewer-stage></div>
+    <figcaption class="lp-viewer__caption">
+      <p class="lp-viewer__pos" data-lp-viewer-pos hidden></p>
+      <h2 class="lp-viewer__title" data-lp-viewer-title></h2>
+      <p class="lp-viewer__desc" data-lp-viewer-desc></p>
+      <p class="lp-viewer__meta" data-lp-viewer-meta></p>
+    </figcaption>
+  </figure>
+</div>
+
+<script>
+  /* Penonton galeri.
+     Satu kenangan bisa punya banyak foto:
+       - bila jumlahnya > 1, panah kiri/kanan berpindah antar foto DI DALAM
+         kenangan itu;
+       - bila hanya satu foto, panah berpindah ke kenangan berikutnya.
+     Foto pertama selalu foto sampul (headline) yang tampil di kartu. */
+  (function () {
+    var tombol = document.querySelectorAll('[data-lp-shot]');
+    var viewer = document.getElementById('lp-viewer');
+    if (!tombol.length || !viewer) return;
+
+    var stage = viewer.querySelector('[data-lp-viewer-stage]');
+    var elTitle = viewer.querySelector('[data-lp-viewer-title]');
+    var elDesc = viewer.querySelector('[data-lp-viewer-desc]');
+    var elMeta = viewer.querySelector('[data-lp-viewer-meta]');
+    var elPos = viewer.querySelector('[data-lp-viewer-pos]');
+    var btnPrev = viewer.querySelector('[data-lp-viewer-prev]');
+    var btnNext = viewer.querySelector('[data-lp-viewer-next]');
+    var semua = Array.prototype.slice.call(tombol);
+
+    var kartu = 0;   // kenangan yang sedang dibuka
+    var foto = [];   // daftar foto kenangan itu
+    var aktif = 0;   // indeks foto di dalam daftar
+
+    function gambar(src, kind) {
+      stage.innerHTML = '';
+      if (kind === 'video') {
+        var v = document.createElement('video');
+        v.src = src; v.controls = true; v.autoplay = true; v.playsInline = true;
+        stage.appendChild(v);
+      } else {
+        var img = document.createElement('img');
+        img.src = src; img.alt = elTitle.textContent || 'Kenangan';
+        stage.appendChild(img);
+      }
+    }
+
+    function tampilkanFoto() {
+      gambar(foto[aktif].src, foto[aktif].kind);
+      elPos.hidden = foto.length <= 1;
+      if (elPos.hidden === false) elPos.textContent = aktif + 1 + ' dari ' + foto.length + ' foto';
+    }
+
+    function tampilkanKenangan(i) {
+      kartu = (i + semua.length) % semua.length;
+      var t = semua[kartu];
+
+      try {
+        foto = JSON.parse(t.dataset.foto || '[]');
+      } catch (e) {
+        foto = [];
+      }
+      // Kartu tanpa data-foto (misalnya markup lama) tetap bisa dibuka.
+      if (!foto.length) foto = [{ src: t.dataset.src || '', kind: t.dataset.kind || 'image' }];
+      aktif = 0;
+
+      elTitle.textContent = t.dataset.title || '';
+      elDesc.textContent = t.dataset.desc || '';
+      elDesc.hidden = !t.dataset.desc;
+      elMeta.textContent = [t.dataset.date, t.dataset.by].filter(Boolean).join(' · ');
+
+      var perluPanah = foto.length > 1 || semua.length > 1;
+      btnPrev.hidden = !perluPanah;
+      btnNext.hidden = !perluPanah;
+
+      tampilkanFoto();
+    }
+
+    /** Panah: pindah foto dalam kenangan dulu, baru pindah kenangan. */
+    function panah(delta) {
+      if (foto.length > 1) {
+        aktif = (aktif + delta + foto.length) % foto.length;
+        tampilkanFoto();
+      } else {
+        tampilkanKenangan(kartu + delta);
+      }
+    }
+
+    function buka(i) {
+      tampilkanKenangan(i);
+      viewer.hidden = false;
+      viewer.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function tutup() {
+      viewer.classList.remove('is-open');
+      viewer.hidden = true;
+      document.body.style.overflow = '';
+      stage.querySelectorAll('video').forEach(function (v) { v.pause(); });
+      stage.innerHTML = '';
+    }
+
+    semua.forEach(function (t, i) { t.addEventListener('click', function () { buka(i); }); });
+    btnPrev.addEventListener('click', function () { panah(-1); });
+    btnNext.addEventListener('click', function () { panah(1); });
+    viewer.querySelector('[data-lp-viewer-close]').addEventListener('click', tutup);
+    viewer.addEventListener('click', function (e) { if (e.target === viewer) tutup(); });
+    document.addEventListener('keydown', function (e) {
+      if (viewer.hidden) return;
+      if (e.key === 'Escape') return tutup();
+      if (e.key === 'ArrowLeft') { e.preventDefault(); panah(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); panah(1); }
+    });
+  })();
+</script>

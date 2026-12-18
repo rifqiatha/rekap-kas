@@ -1,0 +1,95 @@
+<%
+  /* Latar belakang + header pil untuk halaman publik.
+
+     Parameter:
+       owner — baris pengguna pemilik kelas (logo, nama kelas)
+       user  — pengguna yang sedang masuk, atau null untuk tamu
+       aktif — jalur halaman ini, untuk menandai menu aktif            */
+  const _menu = [
+    { href: '/',               label: 'Home' },
+    { href: '/berita',         label: 'Berita' },
+    { href: '/rekapan',        label: 'Kegiatan Kelas' },
+    { href: '/rekap-keuangan', label: 'Rekap Kas' },
+    { href: '/galeri',         label: 'Galeri' },
+  ];
+%><body class="lp">
+  <!-- ============ Background ============ -->
+  <!-- Slideshow latar hanya dipakai di beranda. Halaman lain (berita,
+       kegiatan kelas, rekap kas, galeri) cukup warna polos supaya isinya
+       tetap mudah dibaca dan tidak ada foto yang mengganggu.
+       Semua latar ditumpuk satu di atas yang lain lalu diputar bergantian
+       oleh slideshow di lp-foot. -->
+  <% const _slides = aktif === '/' ? heroMedia(owner?.id) : [] %>
+  <div class="lp-bg<%= _slides.length ? '' : ' lp-bg--solid' %>" aria-hidden="true">
+    <% _slides.forEach(function (m, i) { %>
+      <% if (m.kind === 'video') { %>
+        <video class="lp-bg__media" data-lp-slide="<%= i %>" <%= i === 0 ? '' : 'hidden' %>
+               muted loop playsinline preload="metadata" tabindex="-1">
+          <source src="/public/<%= m.file_path %>" type="<%= m.mime_type || 'video/mp4' %>" />
+        </video>
+      <% } else { %>
+        <img class="lp-bg__media" data-lp-slide="<%= i %>" <%= i === 0 ? '' : 'hidden' %>
+             src="/public/<%= m.file_path %>" alt="" />
+      <% } %>
+    <% }) %>
+    <div class="lp-bg__scrim"></div>
+  </div>
+
+  <!-- ============ Header ============ -->
+  <header class="lp-header">
+    <div class="lp-shell lp-header__inner">
+      <a href="/" class="lp-brand" aria-label="Kembali ke beranda">
+        <% if (owner?.logo_path) { %>
+          <img class="lp-brand__logo" src="/public/<%= owner.logo_path %>" alt="Logo <%= KELAS.nama %>" />
+        <% } else { %>
+          <span class="lp-brand__fallback" aria-hidden="true">K</span>
+        <% } %>
+        <span class="lp-brand__copy">
+          <span class="lp-brand__name"><%= KELAS.nama %></span>
+        </span>
+      </a>
+
+      <nav class="lp-nav" aria-label="Navigasi utama">
+        <% _menu.forEach(function (m) { %>
+          <a href="<%= m.href %>" class="lp-nav__link" <%= aktif === m.href ? "aria-current='page'" : '' %>><%= m.label %></a>
+        <% }) %>
+      </nav>
+
+      <div class="lp-header__right">
+        <!-- Tema -->
+        <button type="button" class="lp-icon-btn" id="lp-theme-toggle" aria-label="Ganti tema">
+          <span data-theme-icon="light" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" /></svg>
+          </span>
+          <span data-theme-icon="dark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8z" /></svg>
+          </span>
+        </button>
+
+        <% if (user) { %>
+          <a href="/kegiatan" class="lp-btn lp-btn--primary">Menu Kelas</a>
+        <% } else { %>
+          <button type="button" class="lp-btn lp-btn--ghost" data-login-open>Masuk</button>
+        <% } %>
+
+        <button type="button" class="lp-icon-btn lp-icon-btn--menu" id="lp-drawer-toggle" aria-label="Buka menu" aria-expanded="false" aria-controls="lp-drawer">
+          <svg id="lp-drawer-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile drawer -->
+    <div class="lp-drawer" id="lp-drawer">
+      <div class="lp-shell lp-drawer__inner">
+        <% _menu.forEach(function (m) { %>
+          <a href="<%= m.href %>" class="lp-drawer__link" <%= aktif === m.href ? "aria-current='page'" : '' %>><%= m.label %> <span aria-hidden="true">&rarr;</span></a>
+        <% }) %>
+        <div class="lp-drawer__sep" aria-hidden="true"></div>
+        <% if (user) { %>
+          <a href="/kegiatan" class="lp-drawer__link">Menu Kelas <span aria-hidden="true">&rarr;</span></a>
+        <% } else { %>
+          <button type="button" class="lp-drawer__link" data-login-open style="width:100%; border:0; background:transparent; cursor:pointer; text-align:left;">Masuk <span aria-hidden="true">&rarr;</span></button>
+        <% } %>
+      </div>
+    </div>
+  </header>

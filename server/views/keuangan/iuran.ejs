@@ -1,0 +1,447 @@
+<%- include('../partials/head') %>
+
+<!--
+  Rekap ini sengaja mengikuti susunan lembar "REKAP KEUANGAN": judul di atas,
+  baris "Update", lalu tabel TANGGAL / TRANSFER VIA / NAMA / TARGET / DEBIT /
+  KEKURANGAN / KETERANGAN, baris total, dan daftar catatan di bawahnya.
+  Ekspor CSV memakai kolom yang sama persis.
+-->
+
+<div class="mb-6">
+  <div class="flex items-start justify-between gap-4 flex-wrap">
+    <div>
+      <h1 class="text-xl font-bold uppercase tracking-wide">Rekap Keuangan</h1>
+      <p class="text-sm font-semibold uppercase tracking-wide"><%= sheetTitle %></p>
+      <p class="kpi-note">Update : <%= updatedAt %> · Periode <%= periodLabel %> · Dana <%= fund.name %></p>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <form method="get" action="/keuangan/iuran" class="flex gap-2">
+        <select name="dana" onchange="this.form.submit()" class="text-sm" title="Dana tujuan setoran">
+          <% funds.forEach(function (f) { %>
+            <option value="<%= f.slug %>" <%= f.id === fund.id ? 'selected' : '' %>><%= f.name %></option>
+          <% }) %>
+        </select>
+        <select name="periode" onchange="this.form.submit()" class="text-sm">
+          <% periodOptions.forEach(function (o) { %>
+            <option value="<%= o.value %>" <%= o.value === period ? 'selected' : '' %>><%= o.label %></option>
+          <% }) %>
+        </select>
+      </form>
+      <a href="/keuangan/dana/<%= fund.slug %>" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm">Buka dana</a>
+      <a href="/keuangan/iuran/export.csv?periode=<%= period %>&dana=<%= fund.slug %>" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm">Unduh CSV</a>
+      <a href="/keuangan" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm">Ringkasan kas</a>
+    </div>
+  </div>
+</div>
+
+<!-- Saldo dana: uang yang sudah masuk tidak direset, hanya berkurang saat ada pengeluaran. -->
+<div class="card card-pad mb-6">
+  <div class="card-head">
+    <div>
+      <p class="kpi-label">Saldo berjalan <%= fund.name %></p>
+      <p class="kpi-value <%= saldo.saldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %>"><%= rupiah(saldo.saldo) %></p>
+    </div>
+    <p class="text-sm text-slate-500 text-right">
+      setoran anggota <%= rupiah(saldo.setoran) %> + pemasukan lain <%= rupiah(saldo.masuk) %><br />
+      − pengeluaran <%= rupiah(saldo.keluar) %>
+    </p>
+  </div>
+  <p class="hint">Dana ini berjalan terus: saldo tidak direset tiap bulan, hanya berkurang saat ada pengeluaran yang dicatat di dana ini.</p>
+</div>
+
+<!-- Paginasi tabel.
+
+     Tanpa ini, satu kelas yang aktif bisaUnsafe memuat puluhan nama dan
+     halaman jadi panjang sekali. Baris dibatasi 10 per halaman; baris
+     TOTAL tetap menampilkan angka keseluruhan, bukan hanya halaman ini. -->
+<%
+  const PER_HALAMAN = 10;
+  const _halaman = Math.min(Math.max(1, Number(query.halaman) || 1), Math.max(1, Math.ceil(rekap.length / PER_HALAMAN)));
+  const _mulai = (_halaman - 1) * PER_HALAMAN;
+  const _baris = rekap.slice(_mulai, _mulai + PER_HALAMAN);
+  const _totalHalaman = Math.max(1, Math.ceil(rekap.length / PER_HALAMAN));
+  const _qsHalaman = function (n) {
+    return '/keuangan/iuran?periode=' + encodeURIComponent(period) +
+      '&dana=' + encodeURIComponent(fund.slug) + (n > 1 ? '&halaman=' + n : '');
+  };
+%>
+
+<%
+  const _flash = [];
+  if (query.impor) _flash.push('Impor selesai: ' + query.impor + ' baris (' + query.dibayar + ' pembayaran), ' + query.dibuat + ' anggota baru.');
+  if (query.gagal) _flash.push(query.gagal);
+%>
+<% if (_flash.length) { %>
+  <div class="mb-4 px-4 py-3 rounded-xl bg-amber-50 text-amber-800 text-sm border border-amber-200"><%= _flash.join(' · ') %></div>
+<% } %>
+
+<!-- Kartu ringkas -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card card-pad">
+    <p class="kpi-label">Target</p>
+    <p class="kpi-value"><%= rupiah(totals.target) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Debit (masuk)</p>
+    <p class="kpi-value text-emerald-700"><%= rupiah(totals.debit) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Kekurangan</p>
+    <p class="kpi-value text-rose-700"><%= rupiah(totals.kekurangan) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Sudah lunas</p>
+    <p class="kpi-value"><%= rekap.filter(function (r) { return r.lunas; }).length %> / <%= rekap.length %></p>
+  </div>
+</div>
+
+<!-- Tabel rekap -->
+<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+  <table class="text-sm">
+    <caption class="sr-only">Rekap iuran <%= periodLabel %> — halaman <%= _halaman %> dari <%= _totalHalaman %></caption>
+    <thead>
+      <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+        <th class="px-3 py-2">Tanggal</th>
+        <th class="px-3 py-2">Transfer via</th>
+        <th class="px-3 py-2">Nama</th>
+        <th class="px-3 py-2 text-right">Target</th>
+        <th class="px-3 py-2 text-right">Debit</th>
+        <th class="px-3 py-2 text-right">Kekurangan</th>
+        <th class="px-3 py-2">Keterangan</th>
+        <% if (izin.iuranKelola) { %><th class="px-3 py-2"></th><% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% if (!rekap.length) { %>
+        <tr><td colspan="8" class="px-3 py-6 text-center text-slate-500">Belum ada data iuran untuk <%= periodLabel %>.</td></tr>
+      <% } %>
+      <% _baris.forEach(function (r) { %>
+        <tr class="border-b border-slate-100">
+          <td class="px-3 py-2 whitespace-nowrap"><%= r.tanggal || '-' %></td>
+          <td class="px-3 py-2 text-slate-600 whitespace-nowrap"><%= r.transfer_via || '-' %></td>
+          <td class="px-3 py-2"><%= kapital(r.nama) %></td>
+          <td class="px-3 py-2 text-right whitespace-nowrap"><%= rupiah(r.target) %></td>
+          <td class="px-3 py-2 text-right whitespace-nowrap text-emerald-700"><%= rupiah(r.debit) %></td>
+          <td class="px-3 py-2 text-right whitespace-nowrap <%= r.kekurangan > 0 ? 'text-rose-700' : 'text-slate-400' %>"><%= rupiah(r.kekurangan) %></td>
+          <td class="px-3 py-2 text-slate-600"><%= r.keterangan || '' %></td>
+          <% if (izin.iuranKelola) { %>
+            <td class="px-3 py-2 text-right whitespace-nowrap">
+              <button type="button" class="btn btn-sm btn-ghost" data-ubah-row='<%= JSON.stringify({
+                member_id: r.member_id,
+                nama: r.nama,
+                target: r.target,
+                debit: r.debit,
+                paid_on: r.paid_on || "",
+                due_on: r.due_on || "",
+                transfer_via: r.transfer_via || "Transfer via Bank Jago",
+                keterangan: r.keterangan || "",
+                payment_id: r.payment_id || "",
+              }) %>'>ubah</button>
+              <button type="button" class="btn btn-sm btn-ghost"
+                      onclick="bukaBayar(<%= r.member_id %>, '<%= kapital(r.nama) %>', <%= r.kekurangan %>)">catat bayar</button>
+              <% if (r.due_id) { %>
+                <form method="post" action="/keuangan/iuran/<%= r.due_id %>/hapus" class="inline" onsubmit="return confirm('Hapus tagihan <%= kapital(r.nama) %> pada periode ini?')">
+                  <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+                  <button class="btn btn-sm btn-ghost btn-danger">hapus</button>
+                </form>
+              <% } %>
+            </td>
+          <% } %>
+        </tr>
+      <% }) %>
+    </tbody>
+    <tfoot>
+      <tr class="border-t-2 border-slate-200 font-semibold bg-slate-50">
+        <td class="px-3 py-2"></td>
+        <td class="px-3 py-2"></td>
+        <td class="px-3 py-2">TOTAL<% if (_totalHalaman > 1) { %><span class="block text-[10px] font-normal uppercase tracking-wide text-slate-500">semua <%= rekap.length %> anggota</span><% } %></td>
+        <td class="px-3 py-2 text-right whitespace-nowrap"><%= rupiah(totals.target) %></td>
+        <td class="px-3 py-2 text-right whitespace-nowrap text-emerald-700"><%= rupiah(totals.debit) %></td>
+        <td class="px-3 py-2 text-right whitespace-nowrap text-rose-700"><%= rupiah(totals.kekurangan) %></td>
+        <td class="px-3 py-2"></td>
+        <% if (izin.iuranKelola) { %><td class="px-3 py-2"></td><% } %>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+<!-- Nomor halaman: hanya muncul bila barisnya memang lebih dari satu halaman. -->
+<% if (_totalHalaman > 1) { %>
+  <nav class="mt-4 flex items-center justify-between gap-3 flex-wrap" aria-label="Halaman tabel iuran">
+    <p class="text-xs text-slate-500">
+      Menampilkan <%= _baris.length %> dari <%= rekap.length %> anggota
+      (halaman <%= _halaman %> dari <%= _totalHalaman %>)
+    </p>
+    <div class="flex items-center gap-1">
+      <% if (_halaman > 1) { %>
+        <a href="<%= _qsHalaman(_halaman - 1) %>" class="btn btn-sm">‹ Sebelumnya</a>
+      <% } else { %>
+        <span class="btn btn-sm opacity-40 pointer-events-none" aria-hidden="true">‹ Sebelumnya</span>
+      <% } %>
+
+      <%
+        /* Nomor halaman: maksimal 5 tombol, dengan elipsis bila halaman
+           yang aktif jauh dari tepi. */
+        const _mulaiAngka = Math.max(1, Math.min(_halaman - 2, _totalHalaman - 4));
+        const _selesaiAngka = Math.min(_totalHalaman, Math.max(_halaman + 2, 5));
+      %>
+      <% if (_mulaiAngka > 1) { %>
+        <a href="<%= _qsHalaman(1) %>" class="btn btn-sm">1</a>
+        <% if (_mulaiAngka > 2) { %><span class="px-1 text-slate-400 text-sm">…</span><% } %>
+      <% } %>
+      <% for (let n = _mulaiAngka; n <= _selesaiAngka; n++) { %>
+        <% if (n === _halaman) { %>
+          <span class="btn btn-sm btn-primary" aria-current="page"><%= n %></span>
+        <% } else { %>
+          <a href="<%= _qsHalaman(n) %>" class="btn btn-sm"><%= n %></a>
+        <% } %>
+      <% } %>
+      <% if (_selesaiAngka < _totalHalaman) { %>
+        <% if (_selesaiAngka < _totalHalaman - 1) { %><span class="px-1 text-slate-400 text-sm">…</span><% } %>
+        <a href="<%= _qsHalaman(_totalHalaman) %>" class="btn btn-sm"><%= _totalHalaman %></a>
+      <% } %>
+
+      <% if (_halaman < _totalHalaman) { %>
+        <a href="<%= _qsHalaman(_halaman + 1) %>" class="btn btn-sm">Berikutnya ›</a>
+      <% } else { %>
+        <span class="btn btn-sm opacity-40 pointer-events-none" aria-hidden="true">Berikutnya ›</span>
+      <% } %>
+    </div>
+  </nav>
+<% } %>
+
+<!-- Catatan: aturan penggunaan uang kas -->
+<section class="mt-6 p-5 bg-white rounded-xl border border-slate-200">
+  <h2 class="card-title mb-3">Catatan :</h2>
+  <% if (!notes.length) { %>
+    <p class="text-sm text-slate-500">Belum ada aturan yang dicatat.</p>
+  <% } else { %>
+    <ol class="space-y-1 text-sm text-slate-700 list-decimal pl-5">
+      <% notes.forEach(function (n, index) { %>
+        <li>
+          <%= n.body %>
+          <% if (izin.iuranKelola) { %>
+            <form method="post" action="/keuangan/iuran/catatan/<%= n.id %>/hapus" class="inline ml-2">
+              <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+              <button class="btn btn-sm btn-ghost btn-danger">hapus</button>
+            </form>
+          <% } %>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+
+  <% if (izin.iuranKelola) { %>
+    <form method="post" action="/keuangan/iuran/catatan" class="flex flex-wrap gap-2 mt-4">
+      <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+      <input name="body" required placeholder="Contoh: Uang kas dapat dipinjam dengan kesepakatan seluruh anggota kelas" class="flex-1 min-w-0" />
+      <button class="btn">Tambah catatan</button>
+    </form>
+  <% } %>
+</section>
+
+<div class="grid lg:grid-cols-2 gap-6 mt-6">
+  <% if (izin.iuranKelola) { %>
+    <!-- Catat pembayaran -->
+    <section id="form-bayar" class="p-5 bg-white rounded-xl border border-slate-200">
+      <h2 class="card-title mb-3">Catat pembayaran</h2>
+      <form method="post" action="/keuangan/iuran/bayar" class="grid gap-3 text-sm">
+        <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+        <label class="block"><span class="kpi-note">Anggota (bisa pilih lebih dari satu jika nominal sama)</span>
+          <select name="member_id" multiple required class="mt-1" size="8">
+            <% members.forEach(function (m) { %>
+              <option value="<%= m.id %>" data-sisa="<%= rekap.filter(function (r) { return r.member_id === m.id; }).map(function (r) { return r.kekurangan; })[0] || 0 %>"><%= kapital(m.name) %></option>
+            <% }) %>
+          </select>
+          <p class="kpi-note mt-1">Tahan Ctrl/Shift (atau Cmd di Mac) untuk memilih beberapa anggota sekaligus.</p></label>
+        <label class="block"><span class="kpi-note">Jumlah (boleh sebagian, "Rp 120.000")</span><input name="amount" required class="mt-1" /></label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block"><span class="kpi-note">Tanggal bayar</span><input name="paid_on" type="date" class="mt-1" /></label>
+          <label class="block"><span class="kpi-note">Transfer via</span><input name="transfer_via" value="Transfer via Bank Jago" class="mt-1" /></label>
+        </div>
+        <label class="block"><span class="kpi-note">Keterangan</span><input name="note" class="mt-1" /></label>
+        <button class="btn btn-primary justify-self-start">Catat pembayaran</button>
+        <p class="kpi-note">Pembayaran otomatis mengurangi kolom Kekurangan pada periode ini.</p>
+      </form>
+    </section>
+
+    <!-- Tagihan -->
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Tagihan periode ini</h2>
+      <p class="text-xs text-slate-500 mb-3">Nominal standar <%= rupiah(defaultAmount) %>. Anggota yang belum punya tagihan tidak ikut dihitung total.</p>
+      <form method="post" action="/keuangan/iuran/semua" class="grid gap-3 text-sm border-b border-slate-200 pb-4">
+        <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+        <div class="grid grid-cols-2 gap-2">
+          <input name="amount" placeholder="Nominal" value="<%= defaultAmount %>" />
+          <input name="due_on" type="date" />
+        </div>
+        <button class="btn justify-self-start">Tagih semua anggota</button>
+      </form>
+
+      <form method="post" action="/keuangan/iuran" class="grid gap-3 text-sm mt-4">
+        <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+        <label class="block"><span class="kpi-note">Tambah tagihan satu anggota</span>
+          <select name="member_id" required class="mt-1">
+            <option value="">Pilih anggota</option>
+            <% members.forEach(function (m) { %>
+              <option value="<%= m.id %>" <%= duesByMember.has(m.id) ? 'disabled' : '' %>><%= kapital(m.name) %><%= duesByMember.has(m.id) ? ' (sudah ada)' : '' %></option>
+            <% }) %>
+          </select></label>
+        <div class="grid grid-cols-2 gap-2">
+          <input name="amount" placeholder="Nominal" value="<%= defaultAmount %>" />
+          <input name="due_on" type="date" />
+        </div>
+        <button class="btn btn-primary justify-self-start">Buat tagihan</button>
+      </form>
+    </section>
+
+    <!-- Impor CSV -->
+    <section class="lg:col-span-2 p-5 bg-white rounded-xl border border-slate-200">
+      <details>
+        <summary class="text-sm font-medium text-indigo-600">Impor dari CSV / Google Sheets</summary>
+        <p class="text-xs text-slate-500 mt-2">
+          Tempel isi yang disalin dari Google Sheets (File &rsaquo; Salin &rsaquo; Tempel) atau unggah CSV.
+          Kolom yang dibaca: TANGGAL, TRANSFER VIA, NAMA, TARGET, DEBIT, KETERANGAN.
+          Baris total dan baris "Catatan" dilewati otomatis.
+        </p>
+        <form method="post" action="/keuangan/iuran/import" enctype="multipart/form-data" class="grid gap-3 mt-3">
+          <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+          <textarea name="csv" rows="8" class="text-xs font-mono" placeholder="21/09/2026,Transfer via Bank Jago,ADITIYA NUGROHO,250.000,120.000,,Bukti Transfer"></textarea>
+          <div class="flex gap-2 items-center">
+            <button class="btn btn-primary">Impor ke periode <%= periodLabel %></button>
+            <span class="kpi-note">Anggota baru akan dibuat otomatis; pembayaran periode ini diganti dengan isi CSV.</span>
+          </div>
+        </form>
+      </details>
+    </section>
+  <% } %>
+
+  <!-- Riwayat pembayaran -->
+  <section class="<%= izin.iuranKelola ? 'lg:col-span-2' : '' %> p-5 bg-white rounded-xl border border-slate-200">
+    <h2 class="card-title mb-3">Riwayat pembayaran</h2>
+    <% if (!payments.length) { %>
+      <p class="text-sm text-slate-500">Belum ada pembayaran tercatat.</p>
+    <% } else { %>
+      <div class="overflow-x-auto">
+        <table class="text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+              <th class="px-3 py-2">Tanggal</th>
+              <th class="px-3 py-2">Nama</th>
+              <th class="px-3 py-2 text-right">Debit</th>
+              <th class="px-3 py-2">Transfer via</th>
+              <th class="px-3 py-2">Keterangan</th>
+              <% if (izin.iuranKelola) { %><th class="px-3 py-2"></th><% } %>
+            </tr>
+          </thead>
+          <tbody>
+            <% payments.forEach(function (p) { %>
+              <tr class="border-b border-slate-100">
+                <td class="px-3 py-2 whitespace-nowrap"><%= tanggalSlash(p.paid_on) %></td>
+                <td class="px-3 py-2"><%= kapital(p.member_name) %></td>
+                <td class="px-3 py-2 text-right whitespace-nowrap text-emerald-700"><%= rupiah(p.amount) %></td>
+                <td class="px-3 py-2 text-slate-600 whitespace-nowrap"><%= p.transfer_via %></td>
+                <td class="px-3 py-2 text-slate-600"><%= p.note || '' %></td>
+                <% if (izin.iuranKelola) { %>
+                  <td class="px-3 py-2 text-right">
+                    <form method="post" action="/keuangan/iuran/bayar/<%= p.id %>/hapus" onsubmit="return confirm('Hapus pembayaran ini?')" class="inline">
+                      <input type="hidden" name="periode" value="<%= period %>" />
+        <input type="hidden" name="dana" value="<%= fund.slug %>" />
+                      <button class="btn btn-sm btn-ghost btn-danger">hapus</button>
+                    </form>
+                  </td>
+                <% } %>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<!-- Jendela ubah satu baris rekap -->
+<% if (izin.iuranKelola) { %>
+<dialog class="modal" id="modal-ubah">
+  <form method="post" action="/keuangan/iuran/ubah" class="contents">
+    <div class="modal-head">
+      <div>
+        <h2 class="card-title">Ubah iuran — <span data-ubah-nama></span></h2>
+        <p class="hint">Target, tanggal, dan jumlah yang sudah dibayar. Sisa kekurangan: <span data-ubah-sisa class="font-medium"></span></p>
+      </div>
+      <button type="button" class="modal-close" data-modal-close aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body grid sm:grid-cols-2 gap-3 text-sm">
+      <input type="hidden" name="member_id" />
+      <input type="hidden" name="periode" />
+      <input type="hidden" name="dana" value="<%= fund.slug %>" />
+      <input type="hidden" name="payment_id" />
+
+      <label class="block"><span class="field-label">Target<span><input name="target" required /></span></label>
+      <label class="block"><span class="field-label">Sudah dibayar<span><input name="paid" placeholder="0" /></span></label>
+      <label class="block"><span class="field-label">Tanggal bayar<span><input name="paid_on" type="date" /></span></label>
+      <label class="block"><span class="field-label">Jatuh tempo tagihan<span><input name="due_on" type="date" /></span></label>
+      <label class="block sm:col-span-2"><span class="field-label">Transfer via<span><input name="transfer_via" placeholder="Transfer via Bank Jago" /></span></label>
+      <label class="block sm:col-span-2"><span class="field-label">Keterangan<span><input name="keterangan" placeholder="mis. bukti transfer September" /></span></label>
+      <p class="hint sm:col-span-2">Isi “sudah dibayar” dengan 0 untuk menghapus pembayaran ini. Target boleh diubah bila iuran anggota berbeda.</p>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn" data-modal-close>Batal</button>
+      <button class="btn btn-primary">Simpan perubahan</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+
+<script>
+  // Pengisi cepat: klik "catat bayar" pada baris rekap mengisi form pembayaran.
+  function bukaBayar(memberId, nama, kekurangan) {
+    var select = document.querySelector('select[name="member_id"]');
+    var jumlah = document.querySelector('input[name="amount"]');
+    if (select) { select.value = String(memberId); select.dispatchEvent(new Event('change')); }
+    if (jumlah && (!jumlah.value || Number(jumlah.value) === 0)) jumlah.value = kekurangan > 0 ? kekurangan : '';
+    var catatan = document.querySelector('input[name="note"]');
+    if (catatan) catatan.focus();
+    document.getElementById('form-bayar')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // Jendela "Ubah": satu form untuk seluruh baris, diisi dari data tombol.
+  (function () {
+    var dialog = document.getElementById('modal-ubah');
+    if (!dialog) return;
+
+    document.querySelectorAll('[data-ubah-row]').forEach(function (tombol) {
+      tombol.addEventListener('click', function () {
+        var data = JSON.parse(tombol.getAttribute('data-ubah-row'));
+        dialog.querySelector('[name="member_id"]').value = data.member_id;
+        dialog.querySelector('[name="periode"]').value = '<%= period %>';
+        dialog.querySelector('[name="dana"]').value = '<%= fund.slug %>';
+        dialog.querySelector('[name="payment_id"]').value = data.payment_id;
+        dialog.querySelector('[name="target"]').value = data.target;
+        dialog.querySelector('[name="paid"]').value = data.debit;
+        dialog.querySelector('[name="paid_on"]').value = data.paid_on;
+        dialog.querySelector('[name="due_on"]').value = data.due_on;
+        dialog.querySelector('[name="transfer_via"]').value = data.transfer_via;
+        dialog.querySelector('[name="keterangan"]').value = data.keterangan;
+        dialog.querySelector('[data-ubah-nama]').textContent = data.nama;
+        dialog.querySelector('[data-ubah-sisa]').textContent =
+          new Intl.NumberFormat('id-ID').format(Math.max(0, data.target - data.debit));
+        dialog.showModal();
+        dialog.querySelector('[name="target"]').focus();
+      });
+    });
+  })();
+</script>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,263 @@
+<!-- ============ Footer ============ -->
+  <footer class="lp-footer">
+    <div class="lp-shell lp-footer__inner">
+      <p>&copy; <%= new Date().getFullYear() %> <%= owner?.brand_title || 'Uang Kas Kelas' %></p>
+    </div>
+  </footer>
+
+  <!-- ============ Modal Masuk ============ -->
+  <div class="lp-modal" id="lp-login-modal" role="dialog" aria-modal="true" aria-labelledby="lp-login-title">
+    <div class="lp-modal__panel">
+      <div class="lp-modal__head">
+        <div>
+          <p class="lp-modal__eyebrow">Ruang Pengelola</p>
+          <h2 class="lp-modal__title" id="lp-login-title">Masuk Pengelola</h2>
+        </div>
+        <button type="button" class="lp-modal__close" data-login-close aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <form method="post" action="/login" autocomplete="on">
+        <label class="lp-field">
+          <span>Email atau Username</span>
+          <input type="text" name="identifier" placeholder="email@kelas.id atau username" required autocomplete="username" />
+        </label>
+        <label class="lp-field">
+          <span>Kata Sandi</span>
+          <input type="password" name="password" placeholder="Masukkan kata sandi" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="lp-btn lp-btn--primary lp-btn--lg" style="width:100%;">Masuk</button>
+        <div class="lp-modal__row">
+          <a href="/login" class="lp-link">Lupa password?</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // --- Tema gelap / terang ---
+    (function () {
+      var tombol = document.getElementById('lp-theme-toggle');
+      var akar = document.documentElement;
+
+      function terapkan(tema) {
+        akar.dataset.theme = tema;
+        try { localStorage.setItem('lp-tema', tema); } catch (e) { /* abaikan */ }
+        // Ikon menampilkan "--tujuan--": di mode gelap tampil matahari (cara
+        // keluar), di mode terang tampil bulan (cara masuk).
+        var ikon = tombol ? tombol.querySelectorAll('[data-theme-icon]') : [];
+        Array.prototype.forEach.call(ikon, function (el) {
+          el.hidden = el.getAttribute('data-theme-icon') !== (tema === 'dark' ? 'light' : 'dark');
+        });
+        if (tombol) tombol.setAttribute('title', tema === 'dark' ? 'Mode terang' : 'Mode gelap');
+      }
+
+      terapkan(akar.dataset.theme === 'light' ? 'light' : 'dark');
+
+      if (tombol) {
+        tombol.addEventListener('click', function () {
+          terapkan(akar.dataset.theme === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      // Ikuti perubahan tema sistem selama pengguna belum memilih sendiri.
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-color-scheme: light)');
+        var dengar = function (e) {
+          var tersimpan = null;
+          try { tersimpan = localStorage.getItem('lp-tema'); } catch (err) { /* abaikan */ }
+          if (!tersimpan) terapkan(e.matches ? 'light' : 'dark');
+        };
+        if (mq.addEventListener) mq.addEventListener('change', dengar);
+        else if (mq.addListener) mq.addListener(dengar);
+      }
+    })();
+
+    // --- Drawer (mobile) ---
+    (function () {
+      var toggle = document.getElementById('lp-drawer-toggle');
+      var drawer = document.getElementById('lp-drawer');
+      var icon = document.getElementById('lp-drawer-icon');
+      var OPEN = '<path d="M4 6h16M4 12h16M4 18h16" />';
+      var CLOSE = '<path d="m6 6 12 12M18 6 6 18" />';
+      if (!toggle || !drawer) return;
+
+      function setOpen(open) {
+        drawer.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
+        if (icon) icon.innerHTML = open ? CLOSE : OPEN;
+      }
+      toggle.addEventListener('click', function () {
+        setOpen(!drawer.classList.contains('is-open'));
+      });
+      drawer.addEventListener('click', function (e) {
+        if (e.target.closest('a')) setOpen(false);
+      });
+      window.addEventListener('resize', function () {
+        if (window.innerWidth >= 768) setOpen(false);
+      });
+      window.lpCloseDrawer = function () { setOpen(false); };
+    })();
+
+    // --- Slideshow latar beranda ---
+    /* Semua slide ditumpuk di markup; di sini kita hanya berganti atribut
+       `hidden` dengan animasi CSS supaya pergantian terasa halus, bukan
+       teks atau gambar yang berkedip. Video yang tidak aktif ikut dijeda agar
+       tidak berjalan terus di latar belakang. */
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll('[data-lp-slide]'));
+      if (slides.length < 2) return;
+
+      var DURASI = 6000; // ms per slide
+      var indeks = 0;
+      var timer = null;
+      var halamanVisible = document.visibilityState === 'visible';
+
+      function tampilkan(baru) {
+        // Normalisasi nomor slide (dipakai saat tombol ditekan berulang).
+        indeks = ((baru % slides.length) + slides.length) % slides.length;
+
+        slides.forEach(function (el, i) {
+          var aktif = i === indeks;
+          if (aktif) {
+            el.hidden = false;
+            el.classList.add('is-active');
+            if (el.tagName === 'VIDEO') el.play().catch(function () { /* diblokir browser: abaikan */ });
+          } else {
+            el.classList.remove('is-active');
+            // Ditunda sedikit supaya transisi selesai dulu, baru disembunyikan.
+            setTimeout(function () {
+              if (!el.classList.contains('is-active')) el.hidden = true;
+            }, 900);
+            if (el.tagName === 'VIDEO') el.pause();
+          }
+        });
+      }
+
+      function mulai() {
+        berhenti();
+        timer = setInterval(function () { tampilkan(indeks + 1); }, DURASI);
+      }
+      function berhenti() {
+        if (timer) clearInterval(timer);
+        timer = null;
+      }
+
+      // Pointer di atas area latar menahan pergantian supaya video/foto yang
+      // sedang dilihat tidak berubah saat pengguna sedang membaca.
+      var bg = document.querySelector('.lp-bg');
+      if (bg) {
+        bg.addEventListener('mouseenter', berhenti);
+        bg.addEventListener('mouseleave', function () { if (halamanVisible) mulai(); });
+      }
+
+      // Tab yang disembunyikan tidak perlu wasting waktu slideshow.
+      document.addEventListener('visibilitychange', function () {
+        halamanVisible = document.visibilityState === 'visible';
+        if (halamanVisible) mulai(); else berhenti();
+      });
+
+      // Hormati pengaturan "kurangi gerakan" sistem: tanpa animasi & tanpa rotasi.
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      // Geser (swipe) untuk berpindah slide di layar sentuh.
+      var awalX = null;
+      if (bg) {
+        bg.addEventListener('touchstart', function (e) { awalX = e.changedTouches[0].clientX; }, { passive: true });
+        bg.addEventListener('touchend', function (e) {
+          if (awalX === null) return;
+          var delta = e.changedTouches[0].clientX - awalX;
+          awalX = null;
+          if (Math.abs(delta) < 50) return;
+          tampilkan(delta < 0 ? indeks + 1 : indeks - 1);
+          mulai();
+        }, { passive: true });
+      }
+
+      slides[0].classList.add('is-active');
+      mulai();
+    })();
+
+    // --- Modal Masuk ---
+    (function () {
+      var modal = document.getElementById('lp-login-modal');
+      if (!modal) return;
+      var openers = document.querySelectorAll('[data-login-open]');
+      var closers = modal.querySelectorAll('[data-login-close]');
+      var firstField = modal.querySelector('input[name="identifier"]');
+      var lastFocused = null;
+
+      function open() {
+        lastFocused = document.activeElement;
+        modal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+        if (typeof window.lpCloseDrawer === 'function') window.lpCloseDrawer();
+        setTimeout(function () { if (firstField) firstField.focus(); }, 80);
+      }
+      function close() {
+        modal.classList.remove('is-open');
+        document.body.style.overflow = '';
+        if (lastFocused) lastFocused.focus();
+      }
+
+      Array.prototype.forEach.call(openers, function (btn) { btn.addEventListener('click', open); });
+      Array.prototype.forEach.call(closers, function (btn) { btn.addEventListener('click', close); });
+      modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('is-open')) close();
+      });
+    })();
+
+    // --- Modal daftar (kartu angka & tombol pada judul panel) ---
+    /* Dipakai halaman publik seperti Rekapan Kelas: satu dialog per bagian,
+       dibuka/ditutup lewat atribut data-lp-modal-open / data-lp-modal-close. */
+    (function () {
+      var openers = document.querySelectorAll('[data-lp-modal-open]');
+      if (!openers.length) return;
+      var lastFocused = null;
+
+      function terbuka() {
+        return document.querySelector('.lp-modal.is-open');
+      }
+      function buka(id) {
+        var modal = document.getElementById(id);
+        if (!modal || modal.classList.contains('is-open')) return;
+        lastFocused = document.activeElement;
+        modal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+        if (typeof window.lpCloseDrawer === 'function') window.lpCloseDrawer();
+        setTimeout(function () {
+          var fokus = modal.querySelector('[data-lp-modal-close]');
+          if (fokus) fokus.focus();
+        }, 80);
+      }
+      function tutup(modal) {
+        modal.classList.remove('is-open');
+        if (!terbuka()) document.body.style.overflow = '';
+        if (lastFocused) lastFocused.focus();
+        lastFocused = null;
+      }
+
+      Array.prototype.forEach.call(openers, function (btn) {
+        btn.addEventListener('click', function () { buka(btn.getAttribute('data-lp-modal-open')); });
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll('.lp-modal'), function (modal) {
+        Array.prototype.forEach.call(modal.querySelectorAll('[data-lp-modal-close]'), function (btn) {
+          btn.addEventListener('click', function () { tutup(modal); });
+        });
+        // Klik pada area gelap di luar panel menutup dialog.
+        modal.addEventListener('click', function (e) { if (e.target === modal) tutup(modal); });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        var modal = terbuka();
+        if (modal) tutup(modal);
+      });
+    })();
+  </script>
+</body>
+</html>

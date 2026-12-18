@@ -1,0 +1,95 @@
+<%
+  /* Warna kategori berita, dipilih dari palet kartu yang sama seperti di
+     beranda supaya tidak ada warna yang hanya muncul di satu halaman. */
+  const _warnaKategori = {
+    'Rapat': 'indigo',
+    'Ujian': 'rose',
+    'Acara': 'amber',
+    'Libur': 'emerald',
+    'Catatan Kelas': 'indigo',
+    'Lainnya': 'amber',
+  };
+  const _warna = (kategori) => 'lp-card--' + (_warnaKategori[kategori] || 'amber');
+%><%- include('partials/lp-head', { judulHalaman: 'Berita' }) %>
+<%- include('partials/lp-header') %>
+
+  <main class="lp-shell lp-page">
+    <div class="lp-page__head">
+      <p class="lp-eyebrow">Berita Lingkungan</p>
+      <h1 class="lp-section__title">Kabar terbaru dari kelas</h1>
+      <p class="lp-section__desc">
+        <% if (totalBerita > 0) { %>
+          <%= totalBerita %> pengumuman dan catatan yang bisa dibaca semua anggota.
+        <% } else { %>
+          Belum ada berita yang dipublikasikan.
+        <% } %>
+      </p>
+    </div>
+
+    <% if (!beritaUtama) { %>
+      <!-- Belum ada data: beri arah yang jelas, bukan halaman kosong. -->
+      <div class="lp-empty">
+        <p style="margin:0 0 1rem;">Belum ada berita untuk ditampilkan.</p>
+        <a href="/kegiatan/agenda" class="lp-btn lp-btn--ghost">Buka Agenda Kegiatan</a>
+      </div>
+    <% } else { %>
+
+      <!-- Berita utama: judul besar di kiri, ringkasan meta di kanan. -->
+      <article class="lp-news-lead">
+        <div>
+          <span class="lp-news-lead__label">Berita Terbaru</span>
+          <h2 class="lp-news-lead__title"><%= beritaUtama.judul %></h2>
+          <% if (beritaUtama.ringkas) { %>
+            <p class="lp-news-lead__desc"><%= beritaUtama.ringkas %></p>
+          <% } %>
+          <div class="lp-news-lead__meta">
+            <% if (beritaUtama.tanggal) { %>
+              <span><%= beritaUtama.tanggal %></span>
+            <% } %>
+            <span aria-hidden="true">&middot;</span>
+            <span><%= beritaUtama.kategori %></span>
+            <% if (beritaUtama.sumber_kursus) { %>
+              <span aria-hidden="true">&middot;</span>
+              <span><%= beritaUtama.sumber_kursus %></span>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="lp-news-lead__art" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--icon-<%= _warnaKategori[beritaUtama.kategori] || 'amber' %>-fg);">
+            <path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h2v4a2 2 0 0 1-2 2z" />
+          </svg>
+          <p style="margin:0; font-size:0.8125rem; color:var(--text-3);">
+            Berita ini diambil langsung dari agenda kegiatan dan catatan kelas,
+            jadi selalu sama dengan data yang dipakai pengurus.
+          </p>
+        </div>
+      </article>
+
+      <!-- Berita lainnya: dua sampai tiga kolom seperti koran daring. -->
+      <% if (beritaLain.length) { %>
+        <h2 class="lp-section__title" style="font-size:1.125rem; margin-bottom:1rem;">Berita Lainnya</h2>
+        <div class="lp-news-list">
+          <% beritaLain.forEach(function (b) { %>
+            <article class="lp-news-item">
+              <span class="lp-news-item__tag <%= _warna(b.kategori) %>" style="background: var(--icon-<%= _warnaKategori[b.kategori] || 'amber' %>); color: var(--icon-<%= _warnaKategori[b.kategori] || 'amber' %>-fg);">
+                <%= b.kategori %>
+              </span>
+              <h3 class="lp-news-item__title"><%= b.judul %></h3>
+              <% if (b.ringkas) { %>
+                <p class="lp-news-item__desc"><%= b.ringkas %></p>
+              <% } %>
+              <p class="lp-news-item__meta">
+                <% if (b.tanggal) { %><%= b.tanggal %><% } %>
+                <% if (b.tanggal && b.sumber_kursus) { %> &middot; <% } %>
+                <% if (b.sumber_kursus) { %><%= b.sumber_kursus %><% } %>
+              </p>
+            </article>
+          <% }) %>
+        </div>
+      <% } %>
+
+    <% } %>
+  </main>
+
+<%- include('partials/lp-foot') %>

@@ -1,0 +1,49 @@
+<script>
+  // Animasi menu.
+  //
+  // 1. Setiap baris menu diberi nomor urut (--i) supaya muncul berurutan,
+  //    bukan semua sekaligus.
+  // 2. Menu geser di ponsel baru menjalankan animasi setiap kali dibuka.
+  // 3. Setelah animasi selesai, kelasnya dilepas supaya tidak mengganggu
+  //    kalau menu dibuka lagi.
+  (function () {
+    function numberBaris(wadah) {
+      wadah.querySelectorAll('.menu-item').forEach(function (item, urutan) {
+        item.style.setProperty('--i', urutan);
+      });
+    }
+
+    var menuGeser = document.getElementById('drawer');
+    var panel = document.getElementById('drawer-panel');
+    if (!menuGeser || !panel) return;
+
+    document.querySelectorAll('.sidebar').forEach(numberBaris);
+
+    function buka() {
+      menuGeser.classList.remove('hidden');
+      // Membaca tinggi panel memaksa peramban menerapkan gaya sebelum transisi.
+      void panel.offsetHeight;
+      menuGeser.classList.add('is-open', 'is-animating');
+      panel.classList.remove('-translate-x-full');
+    }
+
+    function tutup() {
+      panel.classList.add('-translate-x-full');
+      menuGeser.classList.remove('is-open');
+      setTimeout(function () {
+        menuGeser.classList.add('hidden');
+        menuGeser.classList.remove('is-animating');
+      }, 300);
+    }
+
+    document.querySelectorAll('[data-drawer-open]').forEach(function (tombol) {
+      tombol.addEventListener('click', buka);
+    });
+    menuGeser.querySelectorAll('[data-drawer-close]').forEach(function (elemen) {
+      elemen.addEventListener('click', tutup);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !menuGeser.classList.contains('hidden')) tutup();
+    });
+  })();
+</script>

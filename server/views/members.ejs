@@ -1,0 +1,108 @@
+<%- include('partials/head') %>
+
+<div class="flex items-start justify-between gap-4 flex-wrap mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Anggota</h1>
+    <p class="text-sm text-slate-500">
+      <%= list.length %> anggota · target iuran <%= rupiah(totals.target) %> · sudah dibayar <%= rupiah(totals.paid) %>
+    </p>
+  </div>
+  <a href="/keuangan/iuran" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm">Kelola iuran</a>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2">
+    <div class="card card-pad">
+      <div class="card-head">
+        <h2 class="card-title">Daftar anggota</h2>
+        <span class="text-xs text-slate-500"><%= list.length %> orang</span>
+      </div>
+      <% if (!list.length) { %>
+        <p class="py-8 text-center text-sm text-slate-500">
+          Belum ada anggota. Isi formulir "Tambah anggota" di sebelah kanan.
+        </p>
+      <% } else { %>
+        <div class="overflow-x-auto">
+          <table class="text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th class="px-3 py-2">Nama</th>
+                <th class="px-3 py-2">NIM</th>
+                <th class="px-3 py-2">Peran</th>
+                <th class="px-3 py-2 text-right">Target iuran</th>
+                <th class="px-3 py-2 text-right">Terbayar</th>
+                <th class="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% list.forEach(function (m) { %>
+                <tr class="border-b border-slate-100 align-top">
+                  <td class="px-3 py-2">
+                    <p><%= kapital(m.name) %><% if (!m.is_active) { %> <span class="badge badge-slate">nonaktif</span><% } %></p>
+                    <% if (m.note) { %><p class="text-xs text-slate-500"><%= m.note %></p><% } %>
+                    <% if (izin.iuranKelola) { %>
+                    <details class="mt-1">
+                      <summary class="btn btn-sm btn-ghost">Ubah</summary>
+                      <form method="post" action="/anggota/<%= m.id %>/update" class="grid sm:grid-cols-2 gap-2 mt-2 text-sm">
+                        <label class="block"><span class="text-xs text-slate-500">Nama</span><input name="name" value="<%= kapital(m.name) %>" class="mt-1" /></label>
+                        <label class="block"><span class="text-xs text-slate-500">NIM</span><input name="student_id" value="<%= m.student_id || '' %>" class="mt-1" /></label>
+                        <label class="block"><span class="text-xs text-slate-500">Peran</span>
+                          <select name="role" class="mt-1">
+                            <% Object.entries(memberRoles).forEach(function (kv) { %>
+                              <option value="<%= kv[0] %>" <%= m.role === kv[0] ? 'selected' : '' %>><%= kv[1] %></option>
+                            <% }) %>
+                          </select></label>
+                        <label class="block"><span class="text-xs text-slate-500">Telepon</span><input name="phone" value="<%= m.phone || '' %>" class="mt-1" /></label>
+                        <label class="block"><span class="text-xs text-slate-500">Target iuran</span><input name="target_amount" value="<%= m.target_amount %>" class="mt-1" /></label>
+                        <label class="block"><span class="text-xs text-slate-500">Status</span>
+                          <select name="is_active" class="mt-1">
+                            <option value="1" <%= m.is_active ? 'selected' : '' %>>Aktif</option>
+                            <option value="0" <%= m.is_active ? '' : 'selected' %>>Nonaktif</option>
+                          </select></label>
+                        <label class="block sm:col-span-2"><span class="text-xs text-slate-500">Catatan</span><input name="note" value="<%= m.note || '' %>" class="mt-1" /></label>
+                        <button class="btn btn-primary justify-self-start">Simpan</button>
+                      </form>
+                    </details>
+                    <% } %>
+                  </td>
+                  <td class="px-3 py-2 text-slate-600"><%= m.student_id || '-' %></td>
+                  <td class="px-3 py-2 text-slate-600"><%= memberRoles[m.role] || m.role || '-' %></td>
+                  <td class="px-3 py-2 text-right"><%= rupiah(m.target_amount) %></td>
+                  <td class="px-3 py-2 text-right text-emerald-700"><%= rupiah(m.paid) %></td>
+                  <td class="px-3 py-2 text-right">
+                    <% if (izin.iuranKelola) { %>
+                    <form method="post" action="/anggota/<%= m.id %>/hapus" onsubmit="return confirm('Hapus anggota ini? Riwayat pembayarannya ikut terhapus.')" class="inline">
+                      <button class="btn btn-sm btn-ghost btn-danger">Hapus</button>
+                    </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (izin.iuranKelola) { %>
+  <section class="card card-pad sticky-top">
+    <h2 class="card-title mb-1">Tambah anggota</h2>
+    <p class="card-sub mb-4">Target iuran bisa diubah kapan saja per anggota.</p>
+    <form method="post" action="/anggota" class="grid gap-3 text-sm">
+      <label class="block"><span class="text-xs text-slate-500">Nama</span><input name="name" required class="mt-1" /></label>
+      <label class="block"><span class="text-xs text-slate-500">NIM</span><input name="student_id" class="mt-1" /></label>
+      <label class="block"><span class="text-xs text-slate-500">Peran</span>
+        <select name="role" class="mt-1">
+          <% Object.entries(memberRoles).forEach(function (kv) { %><option value="<%= kv[0] %>"><%= kv[1] %></option><% }) %>
+        </select></label>
+      <label class="block"><span class="text-xs text-slate-500">Telepon</span><input name="phone" class="mt-1" /></label>
+      <label class="block"><span class="text-xs text-slate-500">Target iuran</span><input name="target_amount" value="25000" class="mt-1" /></label>
+      <label class="block"><span class="text-xs text-slate-500">Catatan</span><input name="note" class="mt-1" /></label>
+      <button class="btn btn-primary">Tambah anggota</button>
+    </form>
+  </section>
+<% } %>
+</div>
+
+<%- include('partials/foot') %>

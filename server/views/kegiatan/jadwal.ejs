@@ -1,0 +1,231 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="page-title">Jadwal Matakuliah</h1>
+    <p class="text-sm text-slate-500"><%= semesterName %></p>
+  </div>
+  <div class="flex items-center gap-2 flex-wrap">
+    <!-- Pemilih semester: semua pengguna bisa ganti semester -->
+    <form method="get" action="/kegiatan/jadwal" class="flex items-center gap-2">
+      <label class="sr-only" for="semester">Semester</label>
+      <select name="semester" id="semester" onchange="this.form.submit()"
+              class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        <% semesters.forEach(function (s) { %>
+          <option value="<%= s.id %>" <%= s.id === selected?.id ? 'selected' : '' %>>
+            <%= s.title || ('Semester ' + s.number) %><%= s.is_active ? ' (aktif)' : '' %>
+          </option>
+        <% }) %>
+      </select>
+    </form>
+    <a href="/kegiatan/kalender" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm hover:bg-slate-50">Lihat di kalender</a>
+    <% if (izin.jadwalKelola) { %>
+      <a href="#form-matkuliah" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-700">Tambah mata kuliah</a>
+    <% } %>
+  </div>
+</div>
+
+<!-- Semester: hanya admin yang bisa menambah atau mengaktifkan -->
+<% if (izin.jadwalKelola) { %>
+<section class="card card-pad mb-6">
+  <h2 class="card-title mb-3">Semester</h2>
+  <div class="grid md:grid-cols-2 gap-3 mb-4">
+    <% semesters.forEach(function (s) { %>
+      <div class="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200">
+        <div class="min-w-0">
+          <p class="font-medium text-sm truncate">
+            <%= s.title || ('Semester ' + s.number) %>
+            <% if (s.is_active) { %><span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">aktif</span><% } %>
+          </p>
+          <p class="text-xs text-slate-500">
+            Semester <%= s.number %>
+            <% if (s.academic_year) { %> · <%= s.academic_year %><% } %>
+            · <%= s.course_count %> mata kuliah
+            <% if (s.starts_on) { %> · <%= tanggal(s.starts_on) %> s.d. <%= tanggal(s.ends_on) %><% } %>
+          </p>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <a href="/kegiatan/jadwal?semester=<%= s.id %>" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">Lihat</a>
+          <% if (!s.is_active) { %>
+            <form method="post" action="/kegiatan/semester/<%= s.id %>/aktifkan"><button class="btn btn-primary">Aktifkan</button></form>
+          <% } %>
+          <form method="post" action="/kegiatan/semester/<%= s.id %>/hapus" onsubmit="return confirm('Hapus semester ini? Semua mata kuliah, tugas, dan catatannya ikut terhapus.')">
+            <button class="btn btn-danger">Hapus</button>
+          </form>
+        </div>
+      </div>
+    <% }) %>
+    <% if (!semesters.length) { %><p class="text-sm text-slate-500">Belum ada semester. Tambahkan dulu di bawah ini.</p><% } %>
+  </div>
+
+  <details class="border-t border-slate-200 pt-4">
+    <summary class="text-sm font-medium text-indigo-600">Tambah / perbarui semester</summary>
+    <form method="post" action="/kegiatan/semester" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3 text-sm">
+      <label class="block"><span class="text-xs text-slate-500">Nomor semester</span>
+        <input name="number" type="number" min="1" max="20" value="<%= selected ? selected.number : 1 %>" required class="mt-1" />
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Nama semester (opsional)</span>
+        <input name="title" placeholder="Ganjil / Genap" value="<%= selected && selected.title ? selected.title : '' %>" class="mt-1" />
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Tahun ajaran</span>
+        <input name="academic_year" placeholder="2026/2027" value="<%= selected && selected.academic_year ? selected.academic_year : '' %>" class="mt-1" />
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Mulai</span>
+        <input name="starts_on" type="date" value="<%= selected && selected.starts_on ? selected.starts_on : '' %>" class="mt-1" />
+      </label>
+      <label class="block"><span class="text-xs text-slate-500">Selesai</span>
+        <input name="ends_on" type="date" value="<%= selected && selected.ends_on ? selected.ends_on : '' %>" class="mt-1" />
+      </label>
+      <label class="flex items-end gap-2 text-sm">
+        <input type="checkbox" name="is_active" <%= selected && selected.is_active ? 'checked' : '' %> />
+        <span class="text-sm">Jadikan semester aktif</span>
+      </label>
+      <button class="btn btn-primary">Simpan semester</button>
+    </form>
+  </details>
+</section>
+<% } %>
+
+<!-- Jadwal per hari.
+
+     Daftar hari dibagi dua kolom: Senin–Rabu di kiri, Kamis–Minggu di kanan.
+     Sebelumnya tiap hari memakai baris kartu tersendiri, jadi pada layar
+     lebar separuh halaman mendadak kosong karena tiap baris hanya berisi
+     satu-dua mata kuliah. -->
+<% const byDay = new Map(); courses.forEach(function (c) { if (!byDay.has(c.day_of_week)) byDay.set(c.day_of_week, []); byDay.get(c.day_of_week).push(c); }); %>
+
+<% if (!courses.length) { %>
+  <div class="empty">
+    Belum ada mata kuliah pada semester ini.
+    <% if (izin.jadwalKelola) { %> Isi formulir "Tambah mata kuliah" di bawah. <% } %>
+  </div>
+<% } %>
+
+<div class="grid md:grid-cols-2 gap-x-6 gap-y-6 items-start">
+<% weekOrder.forEach(function (day) { const list = byDay.get(day) || []; if (!list.length) return; %>
+  <section>
+    <div class="flex items-center gap-3 mb-3">
+      <h2 class="text-sm font-semibold text-slate-700"><%= days[day] %></h2>
+      <span class="text-xs text-slate-500"><%= list.length %> mata kuliah</span>
+      <span class="flex-1 h-px bg-slate-200"></span>
+    </div>
+
+    <!-- Kartu ditumpuk vertikal di dalam kolom hari. -->
+    <div class="grid gap-3">
+      <% list.forEach(function (c) {
+           const catatan = noteCounts.get(c.id) || 0;
+           const meta = [c.lecturer, c.room, c.sks ? c.sks + ' SKS' : ''].filter(Boolean);
+      %>
+        <article class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col hover:border-indigo-300 hover:shadow-sm transition shadow-sm">
+          <!-- Jam: satu blok sendiri supaya mata kuliah yang waktunya panjang
+               atau pendek tetap punya tinggi yang sama. -->
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
+              <%= String(c.starts_at).slice(0, 5) %>&ndash;<%= String(c.ends_at).slice(0, 5) %>
+            </span>
+            <% if (catatan) { %>
+              <span class="badge badge-indigo"><%= catatan %> catatan</span>
+            <% } %>
+          </div>
+
+          <p class="font-medium text-sm leading-tight mb-1"><%= kapital(c.subject) %><% if (c.code) { %> <span class="text-slate-400 font-normal">(<%= c.code %>)</span><% } %></p>
+          <% if (meta.length) { %>
+            <p class="text-xs text-slate-500 truncate"><%= meta.join(' · ') %></p>
+          <% } %>
+
+          <!-- Aksi utama di atas; aksi kelola (jenis + hapus) dipisah di bawah
+               supaya tombol merah tidak duduk sebelah tombol biru. -->
+          <div class="flex flex-wrap gap-1.5 mt-3">
+            <a href="/kegiatan/matakuliah/<%= c.id %>" class="btn btn-sm btn-primary">Detail</a>
+            <a href="/kegiatan/tugas?matakuliah=<%= c.id %>" class="btn btn-sm">Tugas</a>
+            <a href="/kegiatan/catatan?matakuliah=<%= c.id %>" class="btn btn-sm">Catatan</a>
+          </div>
+
+          <% if (izin.jadwalKelola) { %>
+            <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100">
+              <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400"><%= c.kind || 'teori' %></span>
+              <div class="flex items-center gap-1">
+                <form method="post" action="/kegiatan/jadwal/<%= c.id %>/hapus" onsubmit="return confirm('Hapus mata kuliah ini? Tugas dan catatannya ikut terhapus.')" class="inline">
+                  <button class="btn btn-sm btn-danger btn-ghost">Hapus</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Edit form tersembunyi di details -->
+            <details class="mt-2">
+              <summary class="text-xs text-slate-500 cursor-pointer hover:text-indigo-600">Ubah jadwal</summary>
+              <form method="post" action="/kegiatan/jadwal/<%= c.id %>" class="grid sm:grid-cols-2 gap-2 mt-3 text-xs">
+                <label class="block"><span class="text-[10px] text-slate-500">Mata kuliah</span>
+                  <input name="subject" value="<%= kapital(c.subject) %>" required class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Kode MK</span>
+                  <input name="code" value="<%= c.code || '' %>" class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Dosen</span>
+                  <input name="lecturer" value="<%= c.lecturer || '' %>" class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Ruang</span>
+                  <input name="room" value="<%= c.room || '' %>" class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Hari</span>
+                  <select name="day_of_week" class="mt-0.5 text-sm">
+                    <% for (let i = 1; i <= 7; i++) { %>
+                      <option value="<%= i %>" <%= c.day_of_week === i ? 'selected' : '' %>><%= days[i] %></option>
+                    <% } %>
+                  </select></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Jenis</span>
+                  <select name="kind" class="mt-0.5 text-sm">
+                    <% ['teori','praktikum','laboratorium','seminar'].forEach(function (k) { %>
+                      <option value="<%= k %>" <%= c.kind === k ? 'selected' : '' %>><%= k %></option>
+                    <% }) %>
+                  </select></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Mulai</span>
+                  <input name="starts_at" type="time" value="<%= String(c.starts_at).slice(0, 5) %>" required class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Selesai</span>
+                  <input name="ends_at" type="time" value="<%= String(c.ends_at).slice(0, 5) %>" required class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">SKS</span>
+                  <input name="sks" type="number" min="0" max="12" value="<%= c.sks %>" class="mt-0.5 text-sm" /></label>
+                <label class="block"><span class="text-[10px] text-slate-500">Catatan</span>
+                  <input name="note" value="<%= c.note || '' %>" class="mt-0.5 text-sm" /></label>
+                <button class="btn btn-primary btn-sm">Simpan</button>
+              </form>
+            </details>
+          <% } %>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+<% }) %>
+</div>
+
+<% if (izin.jadwalKelola) { %>
+<section id="form-matkuliah" class="card card-pad mt-8">
+  <h2 class="card-title">Tambah mata kuliah</h2>
+  <p class="card-sub mt-1 mb-4">Mata kuliah baru langsung ikut slideshow jadwal di atas setelah disimpan.</p>
+  <form method="post" action="/kegiatan/jadwal" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+    <label class="block"><span class="text-xs text-slate-500">Nama mata kuliah</span>
+      <input name="subject" required class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Kode MK</span>
+      <input name="code" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Dosen pengampu</span>
+      <input name="lecturer" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Ruangan</span>
+      <input name="room" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Hari</span>
+      <select name="day_of_week" class="mt-1">
+        <% for (let i = 1; i <= 7; i++) { %><option value="<%= i %>"><%= days[i] %></option><% } %>
+      </select></label>
+    <label class="block"><span class="text-xs text-slate-500">Mulai</span>
+      <input name="starts_at" type="time" value="08:00" required class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Selesai</span>
+      <input name="ends_at" type="time" value="10:00" required class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">SKS</span>
+      <input name="sks" type="number" min="0" max="12" value="2" class="mt-1" /></label>
+    <label class="block"><span class="text-xs text-slate-500">Jenis</span>
+      <select name="kind" class="mt-1">
+        <% ['teori','praktikum','laboratorium','seminar'].forEach(function (k) { %><option value="<%= k %>"><%= k %></option><% }) %>
+      </select></label>
+    <label class="block sm:col-span-2 lg:col-span-3"><span class="text-xs text-slate-500">Catatan (opsional)</span>
+      <input name="note" class="mt-1" /></label>
+    <button class="btn btn-primary">Tambah mata kuliah</button>
+  </form>
+</section>
+<% } %>
+
+<%- include('../partials/foot') %>

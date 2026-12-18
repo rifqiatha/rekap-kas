@@ -1,0 +1,276 @@
+<%- include('../partials/head') %>
+
+<div class="page-header flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <p class="page-eyebrow"><a href="/keuangan/dana" class="hover:underline">Dana &amp; saldo</a></p>
+    <h1 class="page-title"><%= fund.name %></h1>
+    <p class="page-desc"><%= fund.description || 'Saldo berjalan dana ini: setoran anggota + pemasukan lain − pengeluaran.' %></p>
+  </div>
+  <div class="page-actions">
+    <form method="get" action="/keuangan/dana/<%= fund.slug %>" class="flex gap-2">
+      <select name="dana" onchange="window.location.href='/keuangan/dana/'+this.value">
+        <% funds.forEach(function (f) { %>
+          <option value="<%= f.slug %>" <%= f.id === fund.id ? 'selected' : '' %>><%= f.name %></option>
+        <% }) %>
+      </select>
+    </form>
+    <a href="/keuangan/iuran?dana=<%= fund.slug %>" class="btn">Rekap setoran</a>
+  </div>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card card-pad lg:col-span-2">
+    <p class="kpi-label">Saldo berjalan</p>
+    <p class="kpi-value <%= ledger.saldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %>"><%= rupiah(ledger.saldo) %></p>
+    <p class="kpi-note">setoran <%= rupiah(ledger.setoran) %> + pemasukan <%= rupiah(ledger.masuk) %> − pengeluaran <%= rupiah(ledger.keluar) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Setoran anggota</p>
+    <p class="kpi-value text-emerald-700 text-lg"><%= rupiah(ledger.setoran) %></p>
+    <p class="kpi-note">sejak awal, tidak direset</p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Pengeluaran</p>
+    <p class="kpi-value text-rose-700 text-lg"><%= rupiah(ledger.keluar) %></p>
+    <p class="kpi-note"><%= rows.filter(function (r) { return r.type === 'out'; }).length %> catatan pengeluaran</p>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-6">
+    <section class="card">
+      <div class="card-head card-pad">
+        <h2 class="card-title">Mutasi dana</h2>
+        <span class="hint">100 mutasi terakhir</span>
+      </div>
+      <% if (!rows.length) { %>
+        <div class="card-pad"><div class="empty">Belum ada pemasukan atau pengeluaran pada dana ini.</div></div>
+      <% } else { %>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th class="px-3 py-2">Tanggal</th>
+                <th class="px-3 py-2">Keterangan</th>
+                <th class="px-3 py-2 text-right">Masuk</th>
+                <th class="px-3 py-2 text-right">Keluar</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% rows.forEach(function (t) { %>
+                <tr class="border-b border-slate-100">
+                  <td class="px-3 py-2 whitespace-nowrap"><%= tanggal(t.transacted_on) %></td>
+                  <td class="px-3 py-2">
+                    <%= t.category_name || t.category %>
+                    <% if (t.note) { %><span class="text-slate-500"> · <%= t.note %></span><% } %>
+                  </td>
+                  <td class="px-3 py-2 text-right whitespace-nowrap <%= t.type === 'in' ? 'text-emerald-700' : 'text-slate-300' %>">
+                    <%= t.type === 'in' ? rupiah(t.amount) : '—' %>
+                  </td>
+                  <td class="px-3 py-2 text-right whitespace-nowrap <%= t.type === 'out' ? 'text-rose-700' : 'text-slate-300' %>">
+                    <%= t.type === 'out' ? rupiah(t.amount) : '—' %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card-head card-pad">
+        <div>
+          <h2 class="card-title">Setoran anggota dana ini</h2>
+          <% if (periodeAkhir) { %>
+            <p class="hint">Status lunas mengikuti periode terakhir: <%= periodeAkhir %></p>
+          <% } %>
+        </div>
+        <a href="/keuangan/iuran?dana=<%= fund.slug %>" class="text-sm text-indigo-600 hover:underline">Kelola setoran</a>
+      </div>
+      <% if (!setoran.length) { %>
+        <div class="card-pad"><div class="empty">Belum ada setoran anggota pada dana ini.</div></div>
+      <% } else { %>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th class="px-3 py-2">Anggota</th>
+                <th class="px-3 py-2 w-28">Terakhir</th>
+                <th class="px-3 py-2 text-right w-36">Setoran</th>
+                <th class="px-3 py-2 text-right w-40">Status <%= periodeAkhir || '' %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% setoran.forEach(function (s) { %>
+                <% const t = (tagihanAkhir || []).find((d) => d.member_id === s.member_id); %>
+                <tr class="border-b border-slate-100">
+                  <td class="px-3 py-2 uppercase truncate max-w-[16rem]"><%= s.name %></td>
+                  <td class="px-3 py-2 text-slate-500 whitespace-nowrap"><%= tanggalSlash(s.last) %></td>
+                  <td class="px-3 py-2 text-right text-emerald-700 whitespace-nowrap"><%= rupiah(s.total) %></td>
+                  <td class="px-3 py-2 text-right whitespace-nowrap">
+                    <% if (!t) { %>
+                      <span class="text-slate-400">—</span>
+                    <% } else if (t.status === 'lunas') { %>
+                      <span class="badge badge-emerald">Lunas</span>
+                    <% } else { %>
+                      <span class="badge badge-amber">Kurang <%= rupiah(t.amount - t.paid) %></span>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot>
+              <tr class="border-t border-slate-200 font-medium">
+                <td class="px-3 py-2" colspan="2">Total setoran</td>
+                <td class="px-3 py-2 text-right text-emerald-700 whitespace-nowrap"><%= rupiah(ledger.setoran) %></td>
+                <td class="px-3 py-2 text-right text-slate-500 whitespace-nowrap">
+                  <%= (tagihanAkhir || []).filter((d) => d.status === 'lunas').length %> dari
+                  <%= (tagihanAkhir || []).length %> lunas
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card-head card-pad">
+        <div>
+          <h2 class="card-title">Daftar anggota kelas</h2>
+          <p class="hint">Seluruh anggota aktif beserta total setoran pada dana ini.</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+              <th class="px-3 py-2">Nama anggota</th>
+              <th class="px-3 py-2 text-right">Total setoran</th>
+              <th class="px-3 py-2">Status <%= periodeAkhir || 'periode terakhir' %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% (daftarAnggota || []).forEach(function (a) { %>
+              <tr class="border-b border-slate-100">
+                <td class="px-3 py-2 uppercase truncate max-w-[16rem]"><%= kapital(a.name) %></td>
+                <td class="px-3 py-2 text-right text-emerald-700 whitespace-nowrap"><%= rupiah(a.total) %></td>
+                <td class="px-3 py-2 text-right whitespace-nowrap">
+                  <% if (!a.status) { %>
+                    <span class="text-slate-400">Belum ada tagihan</span>
+                  <% } else if (a.status === 'lunas') { %>
+                    <span class="badge badge-emerald">Lunas</span>
+                  <% } else { %>
+                    <span class="badge badge-amber">Kurang <%= rupiah(Math.max(0, (a.target || 0) - (a.paid || 0))) %></span>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <% if (belum.length && izin.iuranKelola) { %>
+      <section class="card">
+        <div class="card-head card-pad">
+          <h2 class="card-title">Belum lunas pada dana ini</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th class="px-3 py-2">Anggota</th>
+                <th class="px-3 py-2 w-28">Periode</th>
+                <th class="px-3 py-2 text-right w-36">Sisa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% belum.forEach(function (d) { %>
+                <tr class="border-b border-slate-100">
+                  <td class="px-3 py-2 uppercase truncate max-w-[16rem]"><%= d.name %></td>
+                  <td class="px-3 py-2 text-slate-500 whitespace-nowrap"><%= d.period %></td>
+                  <td class="px-3 py-2 text-right text-amber-700 whitespace-nowrap"><%= rupiah(d.amount - d.paid) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <% } %>
+  </div>
+
+  <div class="space-y-6">
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Ekspor</h2>
+      <a href="/keuangan/dana/<%= fund.slug %>/ekspor" class="btn btn-primary">Ekspor ke Google Docs</a>
+      <p class="hint mt-2">Unduh dokumen HTML yang bisa dibuka langsung di Google Docs.</p>
+    </section>
+
+    <% if (izin.kasKelola) { %>
+      <section class="card card-pad">
+        <h2 class="card-title mb-3">Catat mutasi</h2>
+        <form method="post" action="/keuangan/dana/<%= fund.slug %>/transaksi" class="space-y-3 text-sm">
+          <label class="block">
+            <span class="field-label">Jenis</span>
+            <select name="type">
+              <option value="in">Pemasukan (masuk saldo)</option>
+              <option value="out">Pengeluaran (kurangi saldo)</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="field-label">Jumlah</span>
+            <input name="amount" required inputmode="numeric" placeholder="mis. 250.000" />
+          </label>
+          <label class="block">
+            <span class="field-label">Tanggal</span>
+            <input name="transacted_on" type="date" value="<%= tanggalSql() %>" />
+          </label>
+          <label class="block">
+            <span class="field-label">Kategori</span>
+            <select name="category_id">
+              <option value="">Umum</option>
+              <% categories.forEach(function (c) { %>
+                <option value="<%= c.id %>"><%= c.name %></option>
+              <% }) %>
+            </select>
+          </label>
+          <label class="block">
+            <span class="field-label">Keterangan</span>
+            <input name="note" placeholder="mis. Sewa bus jalan-jalan" />
+          </label>
+          <button class="btn btn-primary w-full">Simpan ke <%= fund.name %></button>
+          <p class="hint">Pengeluaran di sini langsung mengurangi saldo <%= fund.name %>.</p>
+        </form>
+      </section>
+    <% } %>
+
+    <section class="card card-pad">
+      <h2 class="card-title mb-3">Ubah dana</h2>
+      <% if (izin.kasKelola) { %>
+        <form method="post" action="/keuangan/dana/<%= fund.id %>/ubah" class="space-y-3 text-sm">
+          <label class="block">
+            <span class="field-label">Nama</span>
+            <input name="name" value="<%= fund.name %>" required />
+          </label>
+          <label class="block">
+            <span class="field-label">Keterangan</span>
+            <textarea name="description" rows="2"><%= fund.description || '' %></textarea>
+          </label>
+          <button class="btn w-full">Simpan perubahan</button>
+        </form>
+        <form method="post" action="/keuangan/dana/<%= fund.id %>/arsip" class="mt-3">
+          <button class="btn btn-ghost btn-danger w-full">
+            <%= fund.is_archived ? 'Aktifkan kembali dana' : 'Arsipkan dana' %>
+          </button>
+        </form>
+        <p class="hint mt-2">Mengarsipkan dana tidak menghapus riwayat setoran dan pengeluarannya. Dana utama tidak bisa diarsipkan.</p>
+      <% } else { %>
+        <p class="text-sm text-slate-600">Anda hanya bisa melihat dana ini.</p>
+      <% } %>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/foot') %>

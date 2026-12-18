@@ -1,0 +1,18 @@
+<%
+  /* Pesan singkat dari query string, dipakai setelah simpan/hapusRedirect. */
+  const _q = typeof query !== 'undefined' && query ? query : {};
+  const _notes = [
+    ['tersimpan', 'Data tersimpan.'],
+    ['dibuat', 'Dibuat.'],
+    ['hapus', 'Data dihapus.'],
+    ['bayar', 'Pembayaran dicatat.'],
+  ];
+  const _flash = _notes.find(function (n) { return _q[n[0]]; });
+  const _error = _q.gagal || _q.error;
+%>
+<% if (_flash) { %>
+  <div class="mb-4 px-4 py-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm border border-emerald-200"><%= _flash[1] %></div>
+<% } %>
+<% if (_error) { %>
+  <div class="mb-4 px-4 py-3 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200"><%= _error %></div>
+<% } %>

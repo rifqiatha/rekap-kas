@@ -1,0 +1,32 @@
+<%
+  /* Navigasi untuk halaman lama (dashboard, anggota, pengguna, tampilan).
+     Halaman modul kegiatan & keuangan memakai sidebar penuh. */
+  const _navAdmin = !!(user && (user.role === 'admin' || user.role === 'superadmin'));
+%>
+<nav class="flex flex-wrap items-center gap-3 mb-6 pb-3 border-b border-slate-200 text-sm">
+  <a href="/kegiatan" class="font-bold text-indigo-600 mr-2">Uang Kas Kelas</a>
+  <a href="/kegiatan/jadwal">Jadwal</a>
+  <a href="/kegiatan/tugas">Tugas</a>
+  <a href="/kegiatan/catatan">Catatan</a>
+  <a href="/kegiatan/agenda">Agenda</a>
+  <a href="/kegiatan/kalender">Kalender</a>
+  <a href="/keuangan">Keuangan</a>
+  <a href="/keuangan/iuran">Iuran</a>
+  <a href="/keuangan/rebutan">Rebutan</a>
+  <% if (user) { %>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/anggota">Anggota</a>
+    <% if (_navAdmin) { %>
+      <a href="/pengguna">Pengguna</a>
+      <a href="/tampilan">Tampilan</a>
+    <% } %>
+  <% } %>
+  <span class="ml-auto flex items-center gap-2">
+    <% if (user) { %>
+      <span class="text-slate-500"><%= user.name %> (<%= user.mode %>)</span>
+      <form method="post" action="/logout" class="inline"><button class="btn btn-danger">Keluar</button></form>
+    <% } else { %>
+      <a href="/login" class="text-indigo-600">Masuk</a>
+    <% } %>
+  </span>
+</nav>
