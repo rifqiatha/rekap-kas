@@ -5,86 +5,49 @@
   const _user = typeof user !== 'undefined' ? user : null;
   const _izin = typeof izin !== 'undefined' && izin ? izin : {};
   const _on = (prefix) => _path === prefix || _path.startsWith(prefix + '/');
-  const _base = 'sidebar-link menu-item px-3 py-2 rounded-lg text-sm transition hover:bg-slate-100';
-  const _active = 'bg-indigo-50 text-indigo-700 font-medium';
-  /** Menu "Ringkasan" hanya aktif di jalurnya sendiri, bukan semua sub-halaman. */
-  const _cls = (prefix) => _base + (_on(prefix) ? ' menu-item-active ' + _active : ' text-slate-600');
-  const _clsExact = (prefix) => _base + (_path === prefix ? ' menu-item-active ' + _active : ' text-slate-600');
+  const groups = [
+    { label: 'Uang kas', links: _izin.keuanganLihat ? [
+      ['/keuangan', 'Ringkasan kas'],
+      ['/keuangan/iuran', 'Rekap iuran'],
+      ['/keuangan/transaksi', 'Arus kas'],
+      ['/keuangan/dana', 'Dana dan saldo'],
+      ['/anggota', 'Anggota', !!_user],
+      ['/keuangan/rebutan', 'Rebutan'],
+      ['/keuangan/anggaran', 'Anggaran'],
+      ['/keuangan/laporan', 'Laporan bulanan'],
+    ] : [] },
+    { label: 'Kegiatan kelas', links: _izin.kegiatanLihat ? [
+      ['/kegiatan', 'Ringkasan kegiatan'],
+      ['/kegiatan/jadwal', 'Jadwal mata kuliah'],
+      ['/kegiatan/jadwal-pengganti', 'Jadwal pengganti'],
+      ['/kegiatan/tugas', 'Tugas kelas'],
+      ['/kegiatan/catatan', 'Catatan kelas'],
+      ['/kegiatan/kelompok', 'Kelompok kelas'],
+      ['/kegiatan/agenda', 'Agenda kegiatan'],
+      ['/kegiatan/kalender', 'Kalender bulanan'],
+      ['/galeri/kelola', 'Galeri kelas', _izin.galeriLihat],
+    ] : [['/galeri/kelola', 'Galeri kelas', _izin.galeriLihat]] },
+    { label: 'Pengaturan', links: _user && ['admin', 'superadmin'].includes(_user.role) ? [
+      ['/pengguna', 'Akun dan akses', _izin.penggunaKelola],
+      ['/tampilan', 'Tampilan kelas', _izin.tampilanKelola],
+    ] : [] },
+  ].map((group) => ({
+    ...group,
+    links: group.links.filter((link) => link.length === 2 || link[2]),
+  })).filter((group) => group.links.length);
+  const activeLink = (href) => ['/keuangan', '/kegiatan'].includes(href)
+    ? _path === href : _on(href);
+  const activeGroup = groups.find((group) => group.links.some(([href]) => activeLink(href))) || groups[0];
 %>
-<nav class="space-y-4">
-  <% if (_izin.kegiatanLihat) { %>
-  <div>
-    <p class="text-xs uppercase tracking-wide text-slate-400 px-3 mb-2">Kegiatan</p>
-    <div class="space-y-1">
-      <a href="/kegiatan" class="<%= _clsExact('/kegiatan') %>">Ringkasan</a>
-      <a href="/kegiatan/jadwal" class="<%= _cls('/kegiatan/jadwal') %>">Jadwal Matakuliah</a>
-      <a href="/kegiatan/jadwal-pengganti" class="<%= _cls('/kegiatan/jadwal-pengganti') %>">Jadwal Pengganti</a>
-      <a href="/kegiatan/tugas" class="<%= _cls('/kegiatan/tugas') %>">Tugas & Catatan Tugas</a>
-      <a href="/kegiatan/catatan" class="<%= _cls('/kegiatan/catatan') %>">Catatan Kelas</a>
-      <a href="/kegiatan/kelompok" class="<%= _cls('/kegiatan/kelompok') %>">Kelompok Kelas</a>
-      <a href="/kegiatan/agenda" class="<%= _cls('/kegiatan/agenda') %>">Agenda Kegiatan</a>
-      <a href="/kegiatan/kalender" class="<%= _cls('/kegiatan/kalender') %>">Kalender Bulanan</a>
-    </div>
-  </div>
-  <% } %>
-
-  <% if (_izin.keuanganLihat) { %>
-  <div>
-    <p class="text-xs uppercase tracking-wide text-slate-400 px-3 mb-2">Keuangan</p>
-    <div class="space-y-1">
-      <a href="/keuangan" class="<%= _clsExact('/keuangan') %>">Ringkasan Kas</a>
-      <a href="/keuangan/dana" class="<%= _cls('/keuangan/dana') %>">Dana & Saldo</a>
-      <a href="/keuangan/transaksi" class="<%= _cls('/keuangan/transaksi') %>">Arus Kas</a>
-      <a href="/keuangan/iuran" class="<%= _cls('/keuangan/iuran') %>">Rekap Iuran</a>
-      <a href="/keuangan/rebutan" class="<%= _cls('/keuangan/rebutan') %>">Rebutan</a>
-      <a href="/keuangan/anggaran" class="<%= _cls('/keuangan/anggaran') %>">Anggaran</a>
-      <a href="/keuangan/laporan" class="<%= _cls('/keuangan/laporan') %>">Laporan Bulanan</a>
-    </div>
-  </div>
-  <% } %>
-
-  <% if (_izin.galeriLihat) { %>
-  <div>
-    <p class="text-xs uppercase tracking-wide text-slate-400 px-3 mb-2">Galeri</p>
-    <div class="space-y-1">
-      <a href="/galeri/kelola" class="<%= _cls('/galeri/kelola') %>">Kelola Galeri</a>
-      <a href="/galeri" class="<%= _clsExact('/galeri') %>">Lihat Galeri Publik</a>
-    </div>
-  </div>
-  <% } %>
-
-  <div>
-    <p class="text-xs uppercase tracking-wide text-slate-400 px-3 mb-2">Lainnya</p>
-    <div class="space-y-1">
-      <% if (_user && _izin.keuanganLihat) { %>
-        <a href="/anggota" class="<%= _cls('/anggota') %>">Anggota</a>
-      <% } %>
-      <% if (!_user) { %>
-        <a href="/login" class="<%= _cls('/login') %>">Masuk</a>
-      <% } %>
-    </div>
-  </div>
-
-  <% if (_user && (_user.role === 'admin' || _user.role === 'superadmin') && (_izin.penggunaKelola || _izin.tampilanKelola)) { %>
-  <div>
-    <p class="text-xs uppercase tracking-wide text-slate-400 px-3 mb-2">Administrasi</p>
-    <div class="space-y-1">
-      <% if (_izin.penggunaKelola) { %>
-        <a href="/pengguna" class="<%= _cls('/pengguna') %>">Akun Masuk</a>
-      <% } %>
-      <% if (_izin.tampilanKelola) { %>
-        <a href="/tampilan" class="<%= _cls('/tampilan') %>">Tampilan Kelas</a>
-      <% } %>
-    </div>
-  </div>
+<nav class="admin-nav" aria-label="Navigasi kelas">
+  <% for (const group of groups) { %>
+    <details class="admin-nav__group" <%= group === activeGroup ? "open" : "" %>>
+      <summary class="admin-nav__summary"><%= group.label %></summary>
+      <div class="admin-nav__links">
+        <% for (const [href, label] of group.links) { const active = activeLink(href); %>
+          <a href="<%= href %>" class="sidebar-link menu-item<%= active ? ' menu-item-active bg-indigo-50' : '' %>"<%- active ? ' aria-current="page"' : '' %>><%= label %></a>
+        <% } %>
+      </div>
+    </details>
   <% } %>
 </nav>
-
-<% if (_user) { %>
-  <div class="mt-6 pt-4 border-t border-slate-200">
-    <p class="text-xs text-slate-500 px-3">
-      Masuk sebagai <span class="text-slate-700 font-medium"><%= _user.name %></span><br />
-      Peran: <%= ({ admin: 'Admin', bendahara: 'Bendahara', anggota: 'Anggota' })[_izin.role] || 'Anggota' %>
-    </p>
-  </div>
-<% } %>

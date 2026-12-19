@@ -1153,3 +1153,21 @@ textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 0.5rem; paddin
 @media (min-width: 960px) {
   .finance-public__details { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }
+
+.admin-nav { display: grid; gap: .65rem; }
+.admin-nav__group {
+  border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+  border-radius: .85rem;
+  overflow: clip;
+}
+.admin-nav__summary {
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 650;
+  padding: .7rem .85rem;
+}
+.admin-nav__group[open] > summary { background: rgba(99, 102, 241, .08); }
+.admin-nav__links { display: grid; gap: .15rem; padding: .4rem; }
+.admin-nav__links a { display: block; border-radius: .55rem; padding: .5rem .65rem; font-size: .875rem; }
+.admin-nav__links a:hover { background: rgba(99, 102, 241, .08); }
+.admin-nav__links [aria-current="page"] { background: rgba(99, 102, 241, .16); font-weight: 650; }
