@@ -212,33 +212,36 @@
 <% } %>
 
 <!-- Catatan: aturan penggunaan uang kas -->
-<section class="mt-6 p-5 bg-white rounded-xl border border-slate-200">
-  <h2 class="card-title mb-3">Catatan :</h2>
+<section class="card card-pad mt-6 finance-notes">
+  <h2 class="card-title mb-3">Catatan penggunaan kas</h2>
   <% if (!notes.length) { %>
     <p class="text-sm text-slate-500">Belum ada aturan yang dicatat.</p>
   <% } else { %>
-    <ol class="space-y-1 text-sm text-slate-700 list-decimal pl-5">
-      <% notes.forEach(function (n, index) { %>
+    <ol class="finance-notes__list">
+      <% notes.forEach(function (n) { %>
         <li>
-          <%= n.body %>
+          <div class="finance-notes__row">
+          <p><%= n.body %></p>
           <% if (izin.iuranKelola) { %>
-            <form method="post" action="/keuangan/iuran/catatan/<%= n.id %>/hapus" class="inline ml-2">
+            <form method="post" action="/keuangan/iuran/catatan/<%= n.id %>/hapus" onsubmit="return confirm('Hapus catatan ini?')">
               <input type="hidden" name="periode" value="<%= period %>" />
         <input type="hidden" name="dana" value="<%= fund.slug %>" />
-              <button class="btn btn-sm btn-ghost btn-danger">hapus</button>
+              <button class="btn btn-sm btn-ghost btn-danger">Hapus</button>
             </form>
           <% } %>
+          </div>
         </li>
       <% }) %>
     </ol>
   <% } %>
 
   <% if (izin.iuranKelola) { %>
-    <form method="post" action="/keuangan/iuran/catatan" class="flex flex-wrap gap-2 mt-4">
+    <form method="post" action="/keuangan/iuran/catatan" class="finance-search mt-4">
       <input type="hidden" name="periode" value="<%= period %>" />
         <input type="hidden" name="dana" value="<%= fund.slug %>" />
-      <input name="body" required placeholder="Contoh: Uang kas dapat dipinjam dengan kesepakatan seluruh anggota kelas" class="flex-1 min-w-0" />
-      <button class="btn">Tambah catatan</button>
+      <label for="catatan-kas-baru">Catatan baru</label>
+      <textarea id="catatan-kas-baru" name="body" rows="2" required></textarea>
+      <button class="btn btn-primary">Tambah catatan</button>
     </form>
   <% } %>
 </section>

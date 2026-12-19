@@ -209,10 +209,16 @@ export default async function publikRoutes(app) {
        anggota. Total, progres, dan angka kartu tetap dihitung dari seluruh
        anggota, bukan hanya yang tampil di halaman ini. */
     const PER_HALAMAN = 10;
-    const totalHal = Math.max(1, Math.ceil(anggota.length / PER_HALAMAN));
+    const pencarian = String(request.query?.q ?? '').trim().slice(0, 100);
+    const kataNama = pencarian.toLocaleLowerCase('id-ID').split(/\s+/);
+    const hasilAnggota = anggota.filter((m) => {
+      const nama = m.name.toLocaleLowerCase('id-ID');
+      return kataNama.every((kata) => nama.includes(kata));
+    });
+    const totalHal = Math.max(1, Math.ceil(hasilAnggota.length / PER_HALAMAN));
     const halDiminta = Number.parseInt(String(request.query?.hal ?? '1'), 10);
     const hal = Number.isFinite(halDiminta) ? Math.min(Math.max(1, halDiminta), totalHal) : 1;
-    const anggotaHal = anggota.slice((hal - 1) * PER_HALAMAN, hal * PER_HALAMAN);
+    const anggotaHal = hasilAnggota.slice((hal - 1) * PER_HALAMAN, hal * PER_HALAMAN);
 
     reply.header('cache-control', 'no-store, must-revalidate');
     return reply.renderPage('rekap-keuangan.ejs', {
@@ -228,12 +234,14 @@ export default async function publikRoutes(app) {
       arus,
       anggota,
       anggotaHal,
+      pencarian,
+      jumlahHasil: hasilAnggota.length,
       hal,
       totalHal,
       perHalaman: PER_HALAMAN,
       /* Rentang baris di halaman ini, untuk tulisan "menampilkan 11-20 dari 30". */
-      halMulai: anggota.length ? (hal - 1) * PER_HALAMAN + 1 : 0,
-      halSelesai: Math.min(hal * PER_HALAMAN, anggota.length),
+      halMulai: hasilAnggota.length ? (hal - 1) * PER_HALAMAN + 1 : 0,
+      halSelesai: Math.min(hal * PER_HALAMAN, hasilAnggota.length),
       totalTarget: target,
       totalTerbayar: terbayar,
       persenIuran: target > 0 ? Math.min(100, Math.round((terbayar / target) * 100)) : 0,

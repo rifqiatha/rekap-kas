@@ -8,14 +8,36 @@
   </div>
   <div class="page-actions">
     <form method="get" action="/keuangan" class="flex gap-2">
-      <select name="periode" onchange="this.form.submit()" class="text-sm">
+      <select aria-label="Periode ringkasan kas" name="periode" onchange="this.form.submit()" class="text-sm">
         <% monthOptions.forEach(function (o) { %>
           <option value="<%= o.value %>" <%= o.value === period ? 'selected' : '' %>><%= o.label %></option>
         <% }) %>
       </select>
     </form>
-    <a href="/keuangan/dana" class="btn">Dana &amp; saldo</a>
     <a href="/keuangan/iuran?periode=<%= period %>" class="btn btn-primary">Rekap iuran</a>
+  </div>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card card-pad">
+    <p class="kpi-label">Total saldo semua dana</p>
+    <p class="kpi-value <%= totalSaldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %>"><%= rupiah(totalSaldo) %></p>
+    <p class="kpi-note">setoran anggota + pemasukan − pengeluaran</p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Pemasukan periode ini</p>
+    <p class="kpi-value text-emerald-700"><%= rupiah(monthTotals.masuk) %></p>
+    <p class="kpi-note"><%= monthTotals.jumlah %> transaksi</p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Pengeluaran periode ini</p>
+    <p class="kpi-value text-rose-700"><%= rupiah(monthTotals.keluar) %></p>
+    <p class="kpi-note">arus bersih <%= rupiah(monthTotals.saldo) %></p>
+  </div>
+  <div class="card card-pad">
+    <p class="kpi-label">Tunggakan iuran</p>
+    <p class="kpi-value text-amber-700"><%= rupiah(highlights.dues_outstanding_total) %></p>
+    <p class="kpi-note"><%= highlights.dues_outstanding_count %> anggota menunggak</p>
   </div>
 </div>
 
@@ -35,36 +57,8 @@
         </p>
       </a>
     <% }) %>
-    <div class="rounded-xl border border-slate-200 p-4 bg-slate-50">
-      <p class="text-xs uppercase tracking-wide text-slate-500">Total semua dana</p>
-      <p class="text-xl font-semibold <%= totalSaldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %> mt-1"><%= rupiah(totalSaldo) %></p>
-      <p class="text-xs text-slate-500 mt-1">saldo kas + saldo jalan-jalan</p>
-    </div>
   </div>
 </section>
-
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-  <div class="card card-pad">
-    <p class="kpi-label">Saldo kas</p>
-    <p class="kpi-value <%= totals.saldo >= 0 ? 'text-emerald-700' : 'text-rose-700' %>"><%= rupiah(totals.saldo) %></p>
-    <p class="kpi-note">setoran anggota + pemasukan − pengeluaran</p>
-  </div>
-  <div class="card card-pad">
-    <p class="kpi-label">Debit bulan ini</p>
-    <p class="kpi-value text-emerald-700"><%= rupiah(monthTotals.masuk) %></p>
-    <p class="kpi-note"><%= monthTotals.jumlah %> transaksi</p>
-  </div>
-  <div class="card card-pad">
-    <p class="kpi-label">Kredit bulan ini</p>
-    <p class="kpi-value text-rose-700"><%= rupiah(monthTotals.keluar) %></p>
-    <p class="kpi-note">arus bersih <%= rupiah(monthTotals.saldo) %></p>
-  </div>
-  <div class="card card-pad">
-    <p class="kpi-label">Tunggakan iuran</p>
-    <p class="kpi-value text-amber-700"><%= rupiah(highlights.dues_outstanding_total) %></p>
-    <p class="kpi-note"><%= highlights.dues_outstanding_count %> anggota menunggak</p>
-  </div>
-</div>
 
 <div class="grid lg:grid-cols-3 gap-6">
   <div class="lg:col-span-2 space-y-6">

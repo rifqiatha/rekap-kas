@@ -9,7 +9,7 @@
   }
 %>
 
-<main class="lp-shell lp-page">
+<main class="lp-shell lp-page finance-public">
   <div class="lp-page__head">
     <p class="lp-eyebrow">Rekap Keuangan</p>
     <h1 class="lp-section__title">Ringkasan <%= fund.name %></h1>
@@ -81,7 +81,7 @@
     </button>
   </div>
 
-  <div class="lp-split">
+  <div class="lp-split finance-public__details">
     <!-- Arus kas -->
     <section class="lp-panel">
       <header class="lp-panel__head">
@@ -121,17 +121,32 @@
     </section>
 
     <!-- Iuran per anggota -->
-    <section class="lp-panel">
+    <section class="lp-panel" id="iuran-anggota">
       <header class="lp-panel__head">
         <h2 class="lp-panel__title">Iuran anggota</h2>
         <span class="lp-panel__note"><%= anggota.length %> orang</span>
       </header>
+      <% if (anggota.length) { %>
+        <form method="get" action="/rekap-keuangan#iuran-anggota" class="finance-search" role="search">
+          <input type="hidden" name="dana" value="<%= fund.slug %>">
+          <label for="nama-anggota">Cari nama anggota</label>
+          <div class="finance-form-row">
+            <input id="nama-anggota" type="search" name="q" maxlength="100" value="<%= pencarian %>" placeholder="Ketik nama anggota">
+            <button class="btn btn-primary" type="submit">Cari</button>
+          </div>
+          <% if (pencarian) { %>
+            <a href="/rekap-keuangan?dana=<%= encodeURIComponent(fund.slug) %>#iuran-anggota">Tampilkan semua anggota</a>
+          <% } %>
+        </form>
+      <% } %>
       <% if (!anggota.length) { %>
         <p class="lp-panel__empty">Belum ada anggota yang tercatat.</p>
+      <% } else if (!jumlahHasil) { %>
+        <p class="lp-panel__empty">Tidak ada anggota dengan nama tersebut.</p>
       <% } else {
         /* Tautan halaman tetap membawa dana yang sedang dipilih, jadi berpindah
            halaman tidak ikut mengganti dana. */
-        const tautanHal = (n) => '/rekap-keuangan?dana=' + encodeURIComponent(fund.slug) + '&hal=' + n;
+        const tautanHal = (n) => '/rekap-keuangan?dana=' + encodeURIComponent(fund.slug) + '&q=' + encodeURIComponent(pencarian) + '&hal=' + n + '#iuran-anggota';
       %>
         <div class="lp-table-wrap">
           <table class="lp-table lp-table--rekap">
@@ -164,7 +179,7 @@
         <% if (totalHal > 1) { %>
           <nav class="lp-paginasi" aria-label="Halaman anggota">
             <p class="lp-paginasi__ringkas">
-              Menampilkan <%= halMulai %>–<%= halSelesai %> dari <%= anggota.length %> anggota
+              Menampilkan <%= halMulai %>–<%= halSelesai %> dari <%= jumlahHasil %> anggota
             </p>
             <div class="lp-paginasi__nav">
               <% if (hal > 1) { %>
